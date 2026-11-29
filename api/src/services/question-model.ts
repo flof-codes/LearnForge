@@ -3,17 +3,17 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod/v4";
 import {
   QUESTION_SYSTEM_PROMPT, buildQuestionBatchPrompt, GRADING_SYSTEM_PROMPT, buildGradingPrompt,
-  FOLLOW_UP_SYSTEM_PROMPT, buildFollowUpContext,
+  CHAT_SYSTEM_PROMPT, buildChatContext,
   DEFINE_SYSTEM_PROMPT, buildDefinePrompt, TUTORIAL_SYSTEM_PROMPT, buildTutorialPrompt, validateTutorial, validateDefinition,
   TUTOR_MODELS,
-  type QuestionRequest, type WrittenQuestion, type AnswerContext, type HelpContext, type Tutorial, type TutorModelId, type TutorEffort,
+  type QuestionRequest, type WrittenQuestion, type AnswerContext, type HelpContext, type ChatContext, type ChatAnswer, type ChatMessage, type Tutorial, type TutorModelId, type TutorEffort,
 } from "@learnforge/core";
 import { config } from "../config.js";
 
 /**
  * The one place that calls a model: to write questions ahead, to grade an open
- * answer, to answer a follow-up, and to define or teach what the learner marked.
- * Everything else works
+ * answer, to chat about a question, and to define or teach what the learner
+ * marked. Everything else works
  * with what comes back, so the tests swap this for a stub (TUTOR_MODEL=stub)
  * and never reach Anthropic. Every call runs on the key of the user it is for.
  */
@@ -64,7 +64,6 @@ const Grade = z.object({
   feedback: z.string(),
 });
 export interface AnswerGrade { correctness: number; met: boolean[]; feedback: string }
-export interface ThreadMessage { role: "user" | "assistant"; text: string }
 
 export type ModelFailure = "credits" | "auth" | "refused" | "error";
 export class QuestionModelError extends Error {
@@ -78,8 +77,8 @@ export interface QuestionModel {
   write(requests: QuestionRequest[]): Promise<WrittenQuestion[]>;
   /** Grades what the learner wrote against the question's key points. */
   grade(ctx: AnswerContext, answer: string): Promise<AnswerGrade>;
-  /** Answers the last message of a thread that starts with the learner's answer and the feedback on it. */
-  reply(ctx: AnswerContext, thread: ThreadMessage[]): Promise<string>;
+  /** Answers the learner's last message in the chat about a question; `given` is what they answered, null before the answer. */
+  chat(ctx: ChatContext, given: ChatAnswer | null, thread: ChatMessage[]): Promise<string>;
   /** A short definition of words the learner marked in a question. */
   define(ctx: HelpContext, term: string): Promise<string>;
   /** A tutorial of a marked term, or of everything the question needs when `term` is null. */
@@ -154,12 +153,12 @@ function anthropicModel(setup: ModelSetup): QuestionModel {
         throw classify(err);
       }
     },
-    async reply(ctx, thread) {
+    async chat(ctx, given, thread) {
       try {
         const response = await client.messages.create({
           model,
           max_tokens: 2000,
-          system: `${FOLLOW_UP_SYSTEM_PROMPT}\n\n${buildFollowUpContext(ctx)}`,
+          system: `${CHAT_SYSTEM_PROMPT}\n\n${buildChatContext(ctx, given)}`,
           messages: thread.map(m => ({ role: m.role, content: m.text })),
           output_config: effort,
         });
@@ -236,8 +235,12 @@ function stubModel(): QuestionModel {
       const met = ctx.keyPoints.map(k => answer.includes(k.split(" ").pop()!));
       return { correctness: met.filter(Boolean).length / Math.max(1, met.length), met, feedback: `You covered ${met.filter(Boolean).length} of ${met.length} points.` };
     },
-    async reply(_ctx, thread) {
-      return `Stub reply to: ${thread[thread.length - 1].text}`;
+    // The reply names what the stub was told, so the tests can see it: before or after the answer, with or without a tutorial.
+    async chat(ctx, given, thread) {
+      const last = thread[thread.length - 1].text;
+      if (last.includes("[credits]")) throw new QuestionModelError("credits", "The Anthropic credit balance is used up");
+      const state = given ? `after "${given.text}"` : "before the answer";
+      return `Stub reply (${state}${ctx.tutorial.length > 0 ? ", tutorial known" : ""}) to: ${last}`;
     },
     // A term containing "[credits]" stands for a used-up balance.
     async define(_ctx, term) {

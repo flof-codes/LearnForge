@@ -488,7 +488,11 @@ export interface TutorAnswerResult extends ReviewResponse {
 // --- Help while answering: definitions, tutorials, feedback that rewrites a question ---
 export type FeedbackLabel = 'unclear' | 'not_my_way' | 'too_easy' | 'too_detailed' | 'wrong_answer' | 'gives_away';
 /** What the learner opened before answering; it caps the suggested rating. */
-export type HelpUsed = 'none' | 'term' | 'tutorial';
+export type HelpUsed = 'none' | 'term' | 'chat' | 'tutorial';
+/** One turn of the chat with the tutor about a question. */
+export interface ChatMessage { role: 'user' | 'assistant'; text: string }
+/** What the learner answered, told to the tutor in the chat once they have. */
+export interface ChatAnswered { selected?: string[]; text?: string; dontKnow?: boolean; feedback?: string }
 
 export type TutorialVisual =
   | { kind: 'flow'; caption: string; items: { label: string; change: 'up' | 'down' | 'none' }[] }

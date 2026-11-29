@@ -107,7 +107,7 @@ export { submitReview, deleteReview, gradeChoice, type SubmitReviewInput, type D
 
 // Services - Stored questions for the study view
 export {
-  QUESTION_PROMPT_VERSION, QUESTION_BATCH_SIZE, FOLLOW_UP_LIMIT, getAnswerContext,
+  QUESTION_PROMPT_VERSION, QUESTION_BATCH_SIZE, getAnswerContext,
   validateAnswerModes, pickQuestionForm, validateQuestionPayload, normalizeGapAnswer, gradeGap,
   getTutorQueue, toQuestionRequest, storeQuestions, serveTutorBatch, submitTutorAnswer, difficultyBand, checkTutorItems,
   type QuestionForm, type AnswerMode, type QuestionTerm, type ChoicePayload, type GapPayload, type OpenPayload, type QuestionPayload,
@@ -116,7 +116,7 @@ export {
 } from "./services/card-questions.js";
 export {
   QUESTION_SYSTEM_PROMPT, buildQuestionBatchPrompt, GRADING_SYSTEM_PROMPT, buildGradingPrompt,
-  FOLLOW_UP_SYSTEM_PROMPT, buildFollowUpContext, type QuestionRequest, type AnswerContext,
+  type QuestionRequest, type AnswerContext,
 } from "./lib/question-prompt.js";
 
 export {
@@ -197,13 +197,14 @@ export {
 
 // Services - Help while studying
 export {
-  getHelpSubject, findHelp, storeHelp, saveCardTerm, cleanHelpTerm, recordFeedback, storeRewrite, undoFeedback,
-  type HelpSubject, type HelpKind, type FeedbackInput,
+  getHelpSubject, findHelp, storeHelp, saveCardTerm, cleanHelpTerm, getChatSubject, recordFeedback, storeRewrite, undoFeedback,
+  type HelpSubject, type HelpKind, type FeedbackInput, type ChatAnswerInput,
 } from "./services/study-help.js";
 export { FEEDBACK_LABELS, type FeedbackLabel } from "./services/card-feedback.js";
 export {
   HELP_PROMPT_VERSION, DEFINE_SYSTEM_PROMPT, TUTORIAL_SYSTEM_PROMPT, buildDefinePrompt, buildTutorialPrompt, validateTutorial, validateDefinition,
-  type HelpContext, type Tutorial, type TutorialVisual,
+  CHAT_SYSTEM_PROMPT, buildChatContext, cleanChatThread,
+  type HelpContext, type Tutorial, type TutorialVisual, type ChatContext, type ChatAnswer, type ChatMessage,
 } from "./lib/help-prompt.js";
 
 // Image utils

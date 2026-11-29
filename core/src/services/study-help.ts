@@ -3,18 +3,19 @@ import type { Db } from "../db/types.js";
 import { NotFoundError, ValidationError, StaleTicketError } from "../lib/errors.js";
 import { textArray } from "../lib/sql-array.js";
 import { withoutFigures, questionText, figureLabels, hasPictures } from "../lib/figures.js";
-import { HELP_PROMPT_VERSION, type HelpContext } from "../lib/help-prompt.js";
+import { HELP_PROMPT_VERSION, type HelpContext, type ChatContext, type ChatAnswer, type Tutorial } from "../lib/help-prompt.js";
 import type { QuestionRequest } from "../lib/question-prompt.js";
 import { loadCardFigures, figuresFor } from "./card-figures.js";
 import { getCurrentOriginals } from "./originals-service.js";
 import { prepareWrittenQuestion, QUESTION_PROMPT_VERSION, type WrittenQuestion } from "./card-questions.js";
 import { FEEDBACK_LABELS, feedbackForWriter, loadCardFeedback, loadCardTerms, withCardTerms } from "./card-feedback.js";
-import type { QuestionForm, QuestionPayload, QuestionTerm } from "./question-forms.js";
+import { OPTION_LETTERS, type QuestionForm, type QuestionPayload, type QuestionTerm } from "./question-forms.js";
 
 /**
  * Help while answering a stored question: definitions and tutorials (written
- * by the caller's model, kept here for the next look), terms saved to a card,
- * and feedback that has a question rewritten. Everything starts from the study
+ * by the caller's model, kept here for the next look), what the chat about a
+ * question starts from, terms saved to a card, and feedback that has a
+ * question rewritten. Everything starts from the study
  * ticket the question was served with, which also proves the card is the
  * caller's.
  */
@@ -151,6 +152,61 @@ export async function saveCardTerm(db: Db, userId: string, questionId: string, r
     ON CONFLICT (card_id, lower(term)) DO UPDATE SET definition = EXCLUDED.definition
   `);
   return { term, definition };
+}
+
+// ---------------------------------------------------------------------------
+// Chat about the question
+// ---------------------------------------------------------------------------
+
+/** What the learner answered, as the client reports it: the picked letters, or the text typed, or neither yet. */
+export interface ChatAnswerInput { selected?: unknown; text?: unknown; dont_know?: unknown; feedback?: unknown }
+
+function chatAnswerOf(payload: QuestionPayload, raw: ChatAnswerInput | null | undefined): ChatAnswer | null {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw !== "object") throw new ValidationError("answered must be an object");
+  const feedback = typeof raw.feedback === "string" ? raw.feedback.trim().slice(0, 1200) : "";
+  if (raw.dont_know === true) return { text: "The learner did not know the answer.", feedback };
+  if ("options" in payload) {
+    const letters = Array.isArray(raw.selected) ? [...new Set(raw.selected)] : [];
+    const picked = letters.map(l => OPTION_LETTERS.indexOf(l as (typeof OPTION_LETTERS)[number]));
+    if (picked.length === 0 || picked.some(i => i < 0 || i >= payload.options.length)) {
+      throw new ValidationError("answered.selected must name options of this question");
+    }
+    return { text: picked.sort().map(i => `${OPTION_LETTERS[i]}: ${payload.options[i].text}`).join("; "), feedback };
+  }
+  const text = typeof raw.text === "string" ? raw.text.trim() : "";
+  if (!text) throw new ValidationError("answered.text is required");
+  if (text.length > 4000) throw new ValidationError("answered.text must be at most 4000 characters");
+  return { text, feedback };
+}
+
+/**
+ * What the chat about a question starts from: the question with its full key,
+ * the tutorial stored for it, and what the learner answered (null before the
+ * answer). Nothing of the chat itself is stored.
+ */
+export async function getChatSubject(db: Db, userId: string, questionId: string, answered?: ChatAnswerInput | null): Promise<{ context: ChatContext; given: ChatAnswer | null }> {
+  const row = await loadTicket(db, userId, questionId);
+  const { payload } = row;
+  const tutorial = await findHelp(db, {
+    context: contextOf(row), cardId: row.card_id, kind: "tutorial", subject: "", cardQuestionId: row.cq_id, cardUpdatedAt: row.card_updated_at,
+  }) as unknown as Tutorial | null;
+  return {
+    context: {
+      bloomLevel: row.card_level,
+      topicName: row.topic_name,
+      concept: row.concept,
+      backText: questionText(row.back_html).slice(0, 2400),
+      form: row.form,
+      stem: payload.stem,
+      options: "options" in payload ? payload.options.map((o, i) => ({ letter: OPTION_LETTERS[i], text: o.text, correct: o.correct, why: o.why })) : [],
+      answer: "answer" in payload ? payload.answer : "",
+      keyPoints: "keyPoints" in payload ? payload.keyPoints : [],
+      explanation: payload.explanation,
+      tutorial: Array.isArray(tutorial?.steps) ? tutorial.steps.map(s => ({ title: s.title, text: s.text })) : [],
+    },
+    given: chatAnswerOf(payload, answered),
+  };
 }
 
 // ---------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 import api from './client';
-import type { AnswerMode, TutorStatus, TutorPrepared, TutorBatch, TutorAnswerResult, OpenGrade, TutorSettings, Tutorial, TutorRewrite, FeedbackLabel, QuestionTerm } from '../types';
+import type { AnswerMode, TutorStatus, TutorPrepared, TutorBatch, TutorAnswerResult, OpenGrade, TutorSettings, Tutorial, TutorRewrite, FeedbackLabel, QuestionTerm, ChatMessage, ChatAnswered } from '../types';
 
 type SavedSettings = Omit<TutorSettings, 'models' | 'efforts'>;
 
@@ -21,8 +21,13 @@ export const tutorService = {
   checkKey:     () => api.post<{ ok: boolean; reason: string | null; detail?: string }>('/tutor/settings/check', {}),
   check:   (questionIds: string[], cardIds: string[]) => api.post<{ questions: string[]; cards: string[] }>('/tutor/check', { question_ids: questionIds, card_ids: cardIds }),
   grade:   (questionId: string, text: string) => api.post<OpenGrade>('/tutor/grade', { question_id: questionId, text }),
-  followUp: (questionId: string, thread: { role: 'user' | 'assistant'; text: string }[]) =>
-    api.post<{ text: string }>('/tutor/followup', { question_id: questionId, thread }),
+  /** The whole thread travels each time; `answered` is null until the learner has answered the question. */
+  chat: (questionId: string, thread: ChatMessage[], answered: ChatAnswered | null) =>
+    api.post<{ text: string }>('/tutor/chat', {
+      question_id: questionId,
+      thread,
+      answered: answered && { selected: answered.selected, text: answered.text, dont_know: answered.dontKnow, feedback: answered.feedback },
+    }),
   define:   (questionId: string, term: string) => api.post<{ term: string; definition: string }>('/tutor/define', { question_id: questionId, term }),
   tutorial: (questionId: string, term: string | null) =>
     api.post<{ term: string | null; tutorial: Tutorial }>('/tutor/tutorial', { question_id: questionId, ...(term ? { term } : {}) }),

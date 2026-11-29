@@ -1,19 +1,20 @@
 import { FastifyInstance } from "fastify";
 import { db } from "../db/connection.js";
 import {
-  getHelpSubject, findHelp, storeHelp, saveCardTerm, cleanHelpTerm, recordFeedback, storeRewrite, undoFeedback,
-  ValidationError, type Tutorial,
+  getHelpSubject, findHelp, storeHelp, saveCardTerm, cleanHelpTerm, getChatSubject, cleanChatThread, recordFeedback, storeRewrite, undoFeedback,
+  ValidationError, type Tutorial, type ChatAnswerInput,
 } from "@learnforge/core";
 import { requireTutor, modelUnavailable } from "../lib/tutor-helpers.js";
 import { ServiceUnavailableError } from "../lib/errors.js";
 
 /**
  * Help while answering a stored question, by its study ticket: a definition of
- * marked words, a tutorial of a term or of the whole question, saving a
- * definition to the card, and feedback that rewrites the question.
+ * marked words, a tutorial of a term or of the whole question, a chat with the
+ * tutor about the question, saving a definition to the card, and feedback that
+ * rewrites the question.
  *
  * Definitions and tutorials are kept per card until the card changes, so a
- * second look costs nothing.
+ * second look costs nothing. The chat is a live call each time and is not kept.
  */
 export default async function tutorHelpRoutes(app: FastifyInstance) {
   // POST /tutor/define — a short definition of words the learner marked
@@ -38,6 +39,15 @@ export default async function tutorHelpRoutes(app: FastifyInstance) {
     const tutorial = await model.tutorial(subject.context, term).catch(modelUnavailable);
     await storeHelp(db, subject, tutorial as unknown as Record<string, unknown>, model.name);
     return { term, tutorial };
+  });
+
+  // POST /tutor/chat — the tutor answers the learner's last message about a question, before or after the answer.
+  // The client holds the thread and sends all of it; `answered` says what the learner answered, once they have.
+  app.post<{ Body: { question_id?: string; thread?: unknown; answered?: ChatAnswerInput | null } }>("/tutor/chat", async (req) => {
+    const { userId, model } = await requireTutor(req);
+    const thread = cleanChatThread(req.body?.thread);
+    const { context, given } = await getChatSubject(db, userId, req.body?.question_id ?? "", req.body?.answered);
+    return { text: await model.chat(context, given, thread).catch(modelUnavailable) };
   });
 
   // POST /tutor/terms — save a definition to the question's card

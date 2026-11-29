@@ -2,7 +2,6 @@ import { Fragment, useId } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { tutorService } from '../../api/tutor';
-import SheetFrame from './SheetFrame';
 import TutorialVisual from './TutorialVisual';
 import { helpErrorKey } from './useStudyHelp';
 import type { Tutorial } from '../../types';
@@ -12,7 +11,8 @@ interface Props {
   /** The marked term; null for a tutorial of everything the question needs. */
   term: string | null;
   answered: boolean;
-  onClose: () => void;
+  /** Where the tutorial covers the question: a way back to it. Left out beside the question. */
+  onClose?: () => void;
 }
 
 type Link = Tutorial['links'][number];
@@ -46,8 +46,8 @@ function mapRows(t: Tutorial): Row[] {
 
 const effectMark = { leads: '', raises: '+', lowers: '−' } as const;
 
-/** A tutorial with diagrams, of one marked term or of the whole question. Written once per card and kept. */
-export default function TutorialSheet({ questionId, term, answered, onClose }: Props) {
+/** A tutorial with diagrams, of one marked term or of the whole question, as a tab of the help panel. Written once per card and kept. */
+export default function TutorialBody({ questionId, term, answered, onClose }: Props) {
   const { t } = useTranslation('app');
   const uid = useId();
   const { data, error, isPending, refetch } = useQuery({
@@ -66,20 +66,14 @@ export default function TutorialSheet({ questionId, term, answered, onClose }: P
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     document.getElementById(`${uid}-step-${i}`)?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
   };
-  const back = (
+  const back = onClose && (
     <button type="button" onClick={onClose} className="w-full py-3 rounded-lg text-sm font-medium border border-border bg-bg-surface hover:bg-bg-hover transition-colors">
       {t('tutor.help.backToQuestion')}
     </button>
   );
 
   return (
-    <SheetFrame
-      wide
-      eyebrow={whole ? t('tutor.help.explainEyebrow') : t('tutor.help.tutorialFor')}
-      title={term ?? t('tutor.help.explainTitle')}
-      closeLabel={t('tutor.help.close')}
-      onClose={onClose}
-    >
+    <div className="space-y-4">
       {isPending ? (
         <div className="space-y-3" aria-busy="true">
           <div className="h-4 w-10/12 rounded bg-bg-surface animate-pulse" />
@@ -92,7 +86,7 @@ export default function TutorialSheet({ questionId, term, answered, onClose }: P
           <p className="text-sm text-danger">{t(helpErrorKey(error))}</p>
           <div className="flex gap-2">
             <button type="button" onClick={() => void refetch()} className="flex-1 py-3 rounded-lg text-sm font-medium bg-accent-blue text-white">{t('tutor.retry')}</button>
-            <button type="button" onClick={onClose} className="flex-1 py-3 rounded-lg text-sm font-medium border border-border bg-bg-surface">{t('tutor.help.backToQuestion')}</button>
+            {onClose && <button type="button" onClick={onClose} className="flex-1 py-3 rounded-lg text-sm font-medium border border-border bg-bg-surface">{t('tutor.help.backToQuestion')}</button>}
           </div>
         </div>
       ) : (
@@ -137,6 +131,6 @@ export default function TutorialSheet({ questionId, term, answered, onClose }: P
           {back}
         </>
       )}
-    </SheetFrame>
+    </div>
   );
 }

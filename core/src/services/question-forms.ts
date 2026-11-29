@@ -35,9 +35,6 @@ export interface OpenPayload {
 }
 export type QuestionPayload = ChoicePayload | GapPayload | OpenPayload;
 
-/** Follow-up questions the learner may ask about one open answer. */
-export const FOLLOW_UP_LIMIT = 5;
-
 // ---------------------------------------------------------------------------
 // Which form a card is asked in
 // ---------------------------------------------------------------------------

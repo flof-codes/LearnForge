@@ -1,0 +1,219 @@
+<title>Question Chat Report</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one reading column, status tiles, then before/after pairs per device, review table, open items. */
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --fg: #18202b; --muted: #5f6b7a; --line: rgba(20,30,45,.12);
+  --accent: #2563eb; --good: #15803d; --warn: #b45309; --bad: #b91c1c; --chip: #eef1f5;
+  --app: #161b22; --app-fg: #c9d1d9; --app-muted: #8b949e; --app-surface: #262c36;
+  --font: 'IBM Plex Sans', system-ui, -apple-system, sans-serif; --mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1116; --panel: #161b22; --fg: #dbe2ea; --muted: #8b97a6; --line: rgba(255,255,255,.1);
+  --accent: #6ea8fe; --good: #4ade80; --warn: #fbbf24; --bad: #f87171; --chip: #222a35; color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bg: #0e1116; --panel: #161b22; --fg: #dbe2ea; --muted: #8b97a6; --line: rgba(255,255,255,.1);
+  --accent: #6ea8fe; --good: #4ade80; --warn: #fbbf24; --bad: #f87171; --chip: #222a35; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 var(--font); }
+.page { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 64px; display: flex; flex-direction: column; gap: 36px; }
+h1 { font-size: 26px; margin: 0; letter-spacing: -.01em; text-wrap: balance; }
+h2 { font-size: 17px; margin: 0 0 12px; }
+.meta { font: 12px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.lede { margin: 6px 0 0; color: var(--muted); max-width: 68ch; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.tile .k { font: 12px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.tile .v { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tile p { margin: 0; font-size: 14px; color: var(--muted); }
+.ba { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.ba figure { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ba figcaption, .strip figcaption { font-size: 13px; color: var(--muted); }
+.lbl { font: 11px var(--mono); text-transform: uppercase; letter-spacing: .1em; }
+.lbl.b { color: var(--warn); } .lbl.a { color: var(--good); }
+.shot { display: block; border-radius: 8px; overflow: hidden; border: 2px solid var(--good); cursor: zoom-in; padding: 0; background: none; }
+.shot img { display: block; width: 100%; height: auto; }
+.strip { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x mandatory; }
+.strip figure { margin: 0; flex: none; width: 240px; display: flex; flex-direction: column; gap: 6px; scroll-snap-align: start; }
+.strip.wide figure { width: 460px; max-width: 86vw; }
+.strip .shot { border: 1px solid var(--line); }
+.strip b { color: var(--fg); font-weight: 600; }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+th { font: 12px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 500; }
+.chip { display: inline-block; font: 12px var(--mono); padding: 2px 8px; border-radius: 999px; background: var(--chip); white-space: nowrap; }
+.chip.fixed { color: var(--good); } .chip.kept { color: var(--warn); } .chip.open { color: var(--bad); }
+ol.list { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; max-width: 75ch; }
+ol.list li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
+.rec { color: var(--good); font-weight: 600; }
+.who { font: 12px var(--mono); color: var(--accent); }
+code { font: 13px var(--mono); background: var(--chip); padding: 1px 5px; border-radius: 4px; }
+.small { font-size: 13px; color: var(--muted); max-width: 75ch; }
+#zoom { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.82); display: grid; place-items: center; padding: 24px; cursor: zoom-out; }
+#zoom img { max-width: 100%; max-height: 100%; border-radius: 8px; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; align-items: start; }
+.pair.phones { grid-template-columns: repeat(auto-fit, minmax(200px, 300px)); }
+.pair figure { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pair figcaption { font-size: 13px; color: var(--muted); }
+.pair figcaption b { color: var(--fg); font-weight: 600; }
+.shot { display: block; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); cursor: zoom-in; width: 100%; }
+.shot.new { border: 2px solid var(--good); }
+h2 + .small { margin: -6px 0 12px; }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;600&display=swap">
+
+<div class="page">
+  <header>
+    <div class="meta">LearnForge · Question chat · 29 Nov 2026</div>
+    <h1>Ask the tutor about the question you are on</h1>
+    <p class="lede">While studying you can now chat with the tutor about the question in front of you. The tutorial and the chat share one help panel: a sheet on the phone, a panel beside the question on the Mac. Built from your nine answers in the review.</p>
+  </header>
+
+  <section class="tiles" aria-label="Status">
+    <div class="tile"><span class="k">Done</span><span class="v">9 decisions</span><p>Chat on every question form, one panel with two tabs, Mac side panel, Ask on selected words, follow-ups folded into the chat.</p></div>
+    <div class="tile"><span class="k">Verified</span><span class="v">22 / 22</span><p>Tutor and help tests pass, with a new chat test. Full suite: 645 passed, 1 failed (it needs embeddings, which were off). Lint is clean. Phone, Mac, 1100 px, dark and German checked in a browser. Security review: no finding.</p></div>
+    <div class="tile"><span class="k">Open</span><span class="v">3</span><p>Not tried with the real Claude API. Not tested on an iPhone. The tutor's wording before an answer is untested.</p></div>
+    <div class="tile"><span class="k">Your call</span><span class="v">Commit?</span><p>Nothing is committed. The work is on branch <code>claude/tutorial-chat-discussion-1694f6</code>.</p></div>
+  </section>
+
+  <section>
+    <h2>Mac: help beside the question</h2>
+    <p class="small">From a window width of 1280 px the panel docks on the right. The question stays usable, and the panel stays open from card to card until you close it.</p>
+    <div class="pair">
+      <figure>
+        <span class="lbl b">Before</span>
+        <button class="shot" type="button" data-full="2026-11-29-question-chat/before-mac-tutorial.png"><img src="2026-11-29-question-chat/before-mac-tutorial.png" alt="Before: the tutorial as a centred dialog over the question on a desktop screen" loading="lazy"></button>
+        <figcaption><b>The tutorial covers the question.</b> A dialog in the middle; no way to ask anything.</figcaption>
+      </figure>
+      <figure>
+        <span class="lbl a">After</span>
+        <button class="shot new" type="button" data-full="2026-11-29-question-chat/after-mac-chat.png"><img src="2026-11-29-question-chat/after-mac-chat.png" alt="After: the question on the left, the help panel docked on the right with a chat thread" loading="lazy"></button>
+        <figcaption><b>Chat beside the question.</b> One button, Ask the tutor, opens it. Tutorial is the other tab.</figcaption>
+      </figure>
+      <figure>
+        <span class="lbl a">After</span>
+        <button class="shot new" type="button" data-full="2026-11-29-question-chat/after-mac-answered.png"><img src="2026-11-29-question-chat/after-mac-answered.png" alt="After: an answered question with rating buttons, Good suggested, and the chat panel still open" loading="lazy"></button>
+        <figcaption><b>Answered with the panel open.</b> Asked first, so the suggestion stops at Good. The link under the explanation reopens the chat.</figcaption>
+      </figure>
+      <figure>
+        <span class="lbl a">After</span>
+        <button class="shot new" type="button" data-full="2026-11-29-question-chat/after-mac-tutorial.png"><img src="2026-11-29-question-chat/after-mac-tutorial.png" alt="After: the tutorial with its concept map and a curve in the docked panel" loading="lazy"></button>
+        <figcaption><b>Tutorial tab in the same panel.</b> Written when the tab is first opened.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>Phone: one button, one sheet</h2>
+    <div class="pair phones">
+      <figure>
+        <span class="lbl b">Before</span>
+        <button class="shot" type="button" data-full="2026-11-29-question-chat/before-phone-question.png"><img src="2026-11-29-question-chat/before-phone-question.png" alt="Before: phone question with the buttons Do not know and Explain question" loading="lazy"></button>
+        <figcaption><b>Explain question</b> opened the tutorial.</figcaption>
+      </figure>
+      <figure>
+        <span class="lbl a">After</span>
+        <button class="shot new" type="button" data-full="2026-11-29-question-chat/after-phone-question.png"><img src="2026-11-29-question-chat/after-phone-question.png" alt="After: phone question with the buttons Do not know and Ask the tutor" loading="lazy"></button>
+        <figcaption><b>Ask the tutor</b> opens the help sheet on the chat.</figcaption>
+      </figure>
+      <figure>
+        <span class="lbl a">After</span>
+        <button class="shot new" type="button" data-full="2026-11-29-question-chat/after-phone-chat.png"><img src="2026-11-29-question-chat/after-phone-chat.png" alt="After: phone sheet with the tabs Tutorial and Chat, one question and the tutor reply" loading="lazy"></button>
+        <figcaption><b>Chat.</b> Rows run edge to edge; the field stays at the bottom. No starter questions, no counter.</figcaption>
+      </figure>
+      <figure>
+        <span class="lbl a">After</span>
+        <button class="shot new" type="button" data-full="2026-11-29-question-chat/after-phone-tutorial.png"><img src="2026-11-29-question-chat/after-phone-tutorial.png" alt="After: phone sheet showing the tutorial tab" loading="lazy"></button>
+        <figcaption><b>Tutorial</b> is one tap away as the other tab.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>Also checked</h2>
+    <div class="pair phones">
+      <figure>
+        <span class="lbl a">After</span>
+        <button class="shot new" type="button" data-full="2026-11-29-question-chat/after-1100-dialog.png"><img src="2026-11-29-question-chat/after-1100-dialog.png" alt="After: at 1100 px width the help panel is a centred dialog" loading="lazy"></button>
+        <figcaption><b>Window too narrow for both</b> (1100 px): the same panel as a dialog.</figcaption>
+      </figure>
+      <figure>
+        <span class="lbl a">After</span>
+        <button class="shot new" type="button" data-full="2026-11-29-question-chat/after-phone-de.png"><img src="2026-11-29-question-chat/after-phone-de.png" alt="After: German dark phone sheet with an empty chat" loading="lazy"></button>
+        <figcaption><b>German, dark theme.</b> Empty chat: the field alone.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>What changed that a picture does not show</h2>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Your answer</th><th>How it is built</th></tr></thead>
+        <tbody>
+          <tr><td>Tutor may say anything before the answer</td><td>It gets the full answer key. It gives the answer when asked, and does not volunteer it unasked.</td></tr>
+          <tr><td>Cap at Good</td><td>A question to the tutor before answering caps the suggested rating at Good. Opening the Tutorial tab before answering still caps at Hard.</td></tr>
+          <tr><td>Ask on selected words</td><td>Third action beside Define and Tutorial. The words are quoted into your message and can be removed before sending.</td></tr>
+          <tr><td>No limit</td><td>No counter and no cap you can reach. One request is bounded in size only (2000 characters per question).</td></tr>
+          <tr><td>Gone after the rating</td><td>Nothing is stored. The thread lives in the browser and ends with the card.</td></tr>
+          <tr><td>One chat for open questions</td><td>The follow-up field under a graded answer is gone. The chat is told your answer and the feedback on it.</td></tr>
+          <tr><td>Server</td><td><code>POST /tutor/chat</code> replaces <code>POST /tutor/followup</code>. No database change.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Code review: what came up</h2>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Finding</th><th>What was done</th><th>State</th></tr></thead>
+        <tbody>
+          <tr><td>On the Mac panel the chat field lost the cursor while the tutor wrote, so the next keys could pick an option or rate the card</td><td>Nothing in the chat is disabled while it has the cursor, and the cursor returns to the field after Ask. Checked in a browser: typing during and after a reply stays in the field.</td><td><span class="chip fixed">fixed</span></td></tr>
+          <tr><td>After a tutorial for selected words, the tutorial of the whole question could not be opened on that card</td><td>The Tutorial tab shows a link, Tutorial for the whole question.</td><td><span class="chip fixed">fixed</span></td></tr>
+          <tr><td>The note under the chat field said Good even when a tutorial had already capped the rating at Hard</td><td>It now names the cap that applies.</td><td><span class="chip fixed">fixed</span></td></tr>
+          <tr><td>A caching marker on the chat prompt did nothing: the prompt is too short to cache</td><td>Removed, with its comment.</td><td><span class="chip fixed">fixed</span></td></tr>
+          <tr><td>Project notes still described the Explain question button</td><td><code>CLAUDE.md</code> updated.</td><td><span class="chip fixed">fixed</span></td></tr>
+          <tr><td>A feedback rewrite gives the card a new question, which clears the chat</td><td>Unchanged: the chat is about the question that was replaced.</td><td><span class="chip kept">kept</span></td></tr>
+          <tr><td>Resizing the window across 1280 px with the panel open can leave it closed or open on the next card</td><td>Unchanged: cosmetic, one click corrects it.</td><td><span class="chip kept">kept</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Open questions</h2>
+    <ol class="list">
+      <li>Run one study session with your own API key before merging, to read real chat answers. <span class="rec">Rec: yes, on the Mac first.</span></li>
+      <li>On iPhone, check that the keyboard does not cover the chat field in the sheet. <span class="rec">Rec: test before changing anything.</span></li>
+      <li>Explain question is no longer one tap: it is Ask the tutor, then the Tutorial tab. <span class="rec">Rec: keep, as you chose one button.</span></li>
+      <li>The side panel is 416 px wide and docks from 1280 px. <span class="rec">Rec: keep; say so if your Mac window is usually narrower.</span></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Next steps</h2>
+    <ol class="list">
+      <li><span class="who">Florian</span> Look through the screenshots and give the OK to commit.</li>
+      <li><span class="who">Claude</span> After your OK: one short commit on the branch. No push.</li>
+      <li><span class="who">Florian</span> Real-key session on Mac and iPhone (open questions 1 and 2).</li>
+    </ol>
+  </section>
+
+  <p class="small">Method: tests ran against the integration stack with <code>TUTOR_MODEL=stub</code> and embeddings off. The tutor text in the screenshots is the stub's canned reply, not Claude. Screenshots come from Playwright Chromium (390×844 phone at 2x, 1440×900 and 1100×800 desktop) on the same stack with Vite; "before" is the main checkout at the same commit.</p>
+</div>
+
+<div id="zoom" hidden><img alt=""></div>
+<script>
+const zoom = document.getElementById('zoom');
+document.addEventListener('click', e => {
+  const b = e.target.closest('.shot');
+  if (b) { zoom.querySelector('img').src = b.dataset.full; zoom.querySelector('img').alt = b.querySelector('img').alt; zoom.hidden = false; return; }
+  if (e.target.closest('#zoom')) zoom.hidden = true;
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') zoom.hidden = true; });
+</script>

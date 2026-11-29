@@ -110,7 +110,7 @@ Otherwise status is "ready" and skip_reason is empty.
 ## Output
 One entry per card, in the order given, each with the card's card_id.`;
 
-/** What the grader and the follow-up thread know about the question in front of the learner. */
+/** What the grader knows about the open question in front of the learner. */
 export interface AnswerContext {
   bloomLevel: number;
   topicName: string;
@@ -146,21 +146,6 @@ export function buildGradingPrompt(ctx: AnswerContext, answer: string): string {
     keyPoints: ctx.keyPoints,
     learnerAnswer: answer,
   }, null, 2);
-}
-
-export const FOLLOW_UP_SYSTEM_PROMPT = `You are the LearnForge tutor. The learner has just answered an open study question and now asks a follow-up about it. You receive the question, the card it comes from, the model answer and its key points, and the conversation so far.
-
-Answer the follow-up in at most four sentences, in the learner's language, in plain text without markdown. Stay with this card's idea: explain, give an example, or correct a misunderstanding. If the learner asks something the card does not cover, say so in one sentence and answer briefly from general knowledge. Do not grade again and do not ask a question back.`;
-
-export function buildFollowUpContext(ctx: AnswerContext): string {
-  return `The question under discussion:\n${JSON.stringify({
-    topic: ctx.topicName,
-    concept: ctx.concept,
-    cardBack: ctx.backText,
-    question: ctx.stem,
-    modelAnswer: ctx.modelAnswer,
-    keyPoints: ctx.keyPoints,
-  }, null, 2)}`;
 }
 
 /** The user message of one generation call. */

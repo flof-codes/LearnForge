@@ -235,7 +235,7 @@ describe("Tutor in the web app", () => {
     expect(batch.items[0].type).toBe("card");
   });
 
-  it("asks an open question from Apply up, grades it live and answers follow-ups", async () => {
+  it("asks an open question from Apply up, grades it live and talks about the answer", async () => {
     const api = await registerUser("open", "admin");
     const { topicId, cardIds } = await topicWithCards(api, ["theta", "iota"]);
     const db = new pg.Client(DB_CONFIG);
@@ -257,20 +257,13 @@ describe("Tutor in the web app", () => {
     expect(graded.data.points).toEqual([{ text: "Names A", met: true }, { text: "Names B", met: false }]);
     expect(graded.data.feedback).toContain("1 of 2");
 
-    const thread = [
-      { role: "user", text: "It is about A" },
-      { role: "assistant", text: graded.data.feedback },
-      { role: "user", text: "Why does B matter?" },
-    ];
-    const reply = await api.post("/tutor/followup", { question_id: first.questionId, thread });
+    // The chat about an open question is told the answer and the feedback on it.
+    const thread = [{ role: "user", text: "Why does B matter?" }];
+    const reply = await api.post("/tutor/chat", { question_id: first.questionId, thread, answered: { text: "It is about A", feedback: graded.data.feedback } });
     expect(reply.status).toBe(200);
-    expect(reply.data.text).toBe("Stub reply to: Why does B matter?");
-
-    // A thread that does not end with the learner, or runs past the limit, is refused.
-    expect((await api.post("/tutor/followup", { question_id: first.questionId, thread: thread.slice(0, 2) })).status).toBe(400);
-    const long = [...thread];
-    for (let i = 0; i < 5; i++) long.push({ role: "assistant", text: "ok" }, { role: "user", text: "and then?" });
-    expect((await api.post("/tutor/followup", { question_id: first.questionId, thread: long })).status).toBe(400);
+    expect(reply.data.text).toBe('Stub reply (after "It is about A") to: Why does B matter?');
+    // An answer told to the tutor needs its text.
+    expect((await api.post("/tutor/chat", { question_id: first.questionId, thread, answered: {} })).status).toBe(400);
 
     // Saving uses the server's grade for that text; a correctness sent along is ignored.
     const saved = await api.post("/tutor/answer", { question_id: first.questionId, text: "It is about A", correctness: 1, openCorrectness: 1 });

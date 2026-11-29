@@ -315,7 +315,7 @@ export interface TutorAnswerInput {
   openCorrectness?: number;
 }
 
-/** The question behind a ticket, for grading an open answer and for the follow-up thread. */
+/** The question behind a ticket, for grading an open answer. */
 export async function getAnswerContext(db: Db, userId: string, questionId: string): Promise<AnswerContext & { form: QuestionForm; cardId: string }> {
   if (!UUID_RE.test(questionId ?? "")) throw new ValidationError("question_id must be a UUID");
   const rows = await db.execute<{ card_id: string; card_level: number; form: QuestionForm; payload: QuestionPayload; concept: string; back_html: string; topic_name: string }>(sql`

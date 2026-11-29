@@ -1,0 +1,5 @@
+/* The review page in LearnForge's own look (web-ui/src/index.css). */
+:root{--rv-bg:#eef1f5;--rv-card:#ffffff;--rv-raised:#e8ecf1;--rv-text:#1a202c;--rv-dim:#64748b;--rv-bright:#0f172a;--rv-line:#d5dbe3;--rv-accent:#2563eb;--rv-ok:#16a34a;--rv-ok-soft:#dcfce7;--rv-warn:#b45309;
+--rv-sans:'Segoe UI',system-ui,-apple-system,sans-serif;--rv-mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--rv-bg:#0d1117;--rv-card:#161b22;--rv-raised:#262c36;--rv-text:#c9d1d9;--rv-dim:#8b949e;--rv-bright:#f0f6fc;--rv-line:#2d333b;--rv-accent:#58a6ff;--rv-ok:#56d364;--rv-ok-soft:#12261a;--rv-warn:#d29922;color-scheme:dark}}
+:root[data-theme="dark"]{--rv-bg:#0d1117;--rv-card:#161b22;--rv-raised:#262c36;--rv-text:#c9d1d9;--rv-dim:#8b949e;--rv-bright:#f0f6fc;--rv-line:#2d333b;--rv-accent:#58a6ff;--rv-ok:#56d364;--rv-ok-soft:#12261a;--rv-warn:#d29922;color-scheme:dark}
