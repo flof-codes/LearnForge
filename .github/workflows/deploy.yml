@@ -78,6 +78,13 @@ on:
     # additionally guarded on main.
     branches: [main, 'phase1a/**']
 
+# onnxruntime-node's postinstall fetches a CUDA build on Linux x64. That file was
+# removed from the v1.21.0 release (404 since Nov 2026), which fails `npm ci` in
+# the build job. No runner here has a GPU, so the download is skipped. The images
+# are unaffected either way: their Dockerfiles install with --ignore-scripts.
+env:
+  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+
 jobs:
   build:
     runs-on: ubuntu-latest
