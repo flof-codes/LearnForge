@@ -1,0 +1,710 @@
+<title>Question Chat</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<!-- rv:head -->
+<!-- /rv:head -->
+<style>
+/* Layout: one decision per screen. Progress bar, question, one picture, the choices; a click takes the next one. The answers end in a list and go to Claude.
+   Engine classes start with rv-. The pictures of a review bring their own styles in the rv:styles block. */
+/* rv:tokens */
+/* The review page in LearnForge's own look (web-ui/src/index.css). */
+:root{--rv-bg:#eef1f5;--rv-card:#ffffff;--rv-raised:#e8ecf1;--rv-text:#1a202c;--rv-dim:#64748b;--rv-bright:#0f172a;--rv-line:#d5dbe3;--rv-accent:#2563eb;--rv-ok:#16a34a;--rv-ok-soft:#dcfce7;--rv-warn:#b45309;
+--rv-sans:'Segoe UI',system-ui,-apple-system,sans-serif;--rv-mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--rv-bg:#0d1117;--rv-card:#161b22;--rv-raised:#262c36;--rv-text:#c9d1d9;--rv-dim:#8b949e;--rv-bright:#f0f6fc;--rv-line:#2d333b;--rv-accent:#58a6ff;--rv-ok:#56d364;--rv-ok-soft:#12261a;--rv-warn:#d29922;color-scheme:dark}}
+:root[data-theme="dark"]{--rv-bg:#0d1117;--rv-card:#161b22;--rv-raised:#262c36;--rv-text:#c9d1d9;--rv-dim:#8b949e;--rv-bright:#f0f6fc;--rv-line:#2d333b;--rv-accent:#58a6ff;--rv-ok:#56d364;--rv-ok-soft:#12261a;--rv-warn:#d29922;color-scheme:dark}
+/* /rv:tokens */
+
+/* ---- engine: leave as it is ---- */
+*{box-sizing:border-box}
+body{background:var(--rv-bg);color:var(--rv-text);font:14px/1.5 var(--rv-sans);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 60px}
+.rv-wrap{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+:where(.rv-wrap) button{font:inherit;color:inherit;cursor:pointer}
+.rv-wrap :focus-visible{outline:2px solid var(--rv-accent);outline-offset:2px}
+.rv-bar{display:flex;gap:12px;align-items:center;font-family:var(--rv-mono);font-size:11px;color:var(--rv-dim)}
+.rv-bar b{color:var(--rv-bright);font-weight:700}
+.rv-dots{display:flex;gap:5px;flex:1;min-width:0}
+.rv-dot{flex:1;max-width:44px;height:5px;box-sizing:content-box;padding:9px 0;border:0;background:var(--rv-line);background-clip:content-box}
+.rv-dot.rv-done{background-color:var(--rv-ok)}.rv-dot.rv-skip{background-color:var(--rv-warn)}.rv-dot.rv-cur{background-color:var(--rv-bright)}
+#rv-step{display:flex;flex-direction:column;gap:16px;min-width:0}
+.rv-kick{margin:0;font:500 10.5px/1 var(--rv-mono);color:var(--rv-accent);text-transform:uppercase;letter-spacing:.18em}
+.rv-q{font:600 27px/1.15 var(--rv-sans);color:var(--rv-bright);margin:0;text-wrap:balance}
+.rv-why{margin:0;color:var(--rv-dim);font-weight:300;max-width:64ch}
+.rv-more{max-width:64ch;font-weight:300}
+.rv-more summary{font-family:var(--rv-mono);font-size:11px;color:var(--rv-dim);cursor:pointer;width:fit-content}
+.rv-more[open] summary{color:var(--rv-bright)}
+.rv-more ul{margin:8px 0 0;padding-left:18px;display:grid;gap:5px}
+.rv-more p{margin:8px 0 0}
+.rv-vis{display:flex;flex-direction:column;gap:8px;min-width:0}
+.rv-vbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.rv-seg{display:inline-flex;border:1px solid var(--rv-line);border-radius:5px;overflow:hidden;background:var(--rv-card)}
+.rv-seg button{border:0;background:transparent;font-family:var(--rv-mono);font-size:11px;padding:5px 11px;color:var(--rv-dim)}
+.rv-seg button+button{border-left:1px solid var(--rv-line)}
+.rv-seg button[aria-pressed="true"]{background:var(--rv-bright);color:var(--rv-bg)}
+.rv-sc{overflow-x:auto;max-width:100%}
+.rv-frame{border:1px solid var(--rv-line);background:var(--rv-bg)}
+.rv-mac{width:700px}.rv-phone{width:390px;max-width:100%}
+.rv-pic{display:flex;flex-direction:column;gap:8px;min-width:0}
+.rv-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.rv-opt{display:flex;flex-direction:column;gap:3px;text-align:left;border:1px solid var(--rv-line);border-radius:8px;background:var(--rv-card);padding:13px 15px;min-width:0}
+.rv-opt:hover{border-color:var(--rv-dim)}
+.rv-opt.rv-rec{border-color:var(--rv-bright)}
+.rv-opt>b{font-weight:500;font-size:15.5px;color:var(--rv-bright)}
+.rv-opt>.rv-s{font-weight:300;font-size:13px;color:var(--rv-dim)}
+.rv-opt>.rv-tag{font-family:var(--rv-mono);font-size:10px;color:var(--rv-ok)}
+.rv-opt[aria-pressed="true"]{background:var(--rv-ok-soft);border-color:var(--rv-ok)}
+.rv-opt.rv-other{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:3px 9px;padding-block:9px;border-style:dashed}
+.rv-tv{margin-bottom:9px;min-width:0}
+.rv-note{display:flex;flex-direction:column;gap:5px}
+.rv-note textarea{border:1px solid var(--rv-line);border-radius:4px;background:var(--rv-card);color:var(--rv-text);padding:9px 11px;font:inherit;font-size:13.5px;line-height:1.45;width:100%;min-height:78px;resize:vertical}
+.rv-hint{font-family:var(--rv-mono);font-size:10.5px;color:var(--rv-dim)}
+.rv-hint.rv-okc{color:var(--rv-ok)}
+.rv-nav{display:flex;gap:8px;align-items:center}
+.rv-nav .rv-sp{flex:1}
+.rv-btn{font-family:var(--rv-mono);font-size:11px;border:1px solid var(--rv-line);background:transparent;border-radius:4px;padding:4px 10px;color:var(--rv-text);white-space:nowrap}
+.rv-btn.rv-gh{border-color:transparent;color:var(--rv-dim);padding:4px 6px}
+.rv-btn.rv-ink{background:var(--rv-bright);border-color:var(--rv-bright);color:var(--rv-bg);font-size:12.5px;padding:9px 20px}
+.rv-btn[disabled]{opacity:.45;cursor:default}
+.rv-list{display:flex;flex-direction:column}
+.rv-row{display:grid;grid-template-columns:22px 130px minmax(0,1fr);gap:12px;align-items:baseline;text-align:left;border:0;border-top:1px solid var(--rv-line);background:transparent;padding:10px 4px;font-size:14px}
+.rv-row:hover{background:var(--rv-card)}
+.rv-row .rv-n{font-family:var(--rv-mono);font-size:11px;color:var(--rv-dim)}
+.rv-row .rv-t{color:var(--rv-dim);font-weight:300}
+.rv-row .rv-v{font-weight:500;color:var(--rv-bright);min-width:0}
+.rv-row .rv-v.rv-open{color:var(--rv-warn);font-weight:400}
+.rv-row small{display:block;font-weight:300;font-size:13px;color:var(--rv-dim);white-space:pre-wrap;overflow-wrap:anywhere}
+.rv-end{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.rv-status{font-family:var(--rv-mono);font-size:11px;color:var(--rv-ok)}
+.rv-status.rv-no{color:var(--rv-warn)}
+.rv-txt{font-family:var(--rv-mono);font-size:11.5px;background:var(--rv-raised);padding:12px 14px;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.rv-foot{font-weight:300}
+.rv-foot summary{font-family:var(--rv-mono);font-size:11px;color:var(--rv-dim);cursor:pointer}
+@media(max-width:600px){
+ .rv-q{font-size:23px}
+ /* phone: no cards. Choices are rows from edge to edge. */
+ .rv-opts{grid-template-columns:1fr;gap:0;margin-inline:-16px}
+ .rv-opt{border:0;border-top:1px solid var(--rv-line);border-radius:0;background:transparent;padding:14px 16px}
+ .rv-opt:last-child{border-bottom:1px solid var(--rv-line)}
+ .rv-opt.rv-rec{box-shadow:inset 3px 0 0 var(--rv-bright)}
+ .rv-opt[aria-pressed="true"]{box-shadow:inset 3px 0 0 var(--rv-ok)}
+ .rv-sc{margin-inline:-16px;max-width:none}
+ .rv-phone{border-inline:0;width:100%}
+ .rv-row{grid-template-columns:22px minmax(0,1fr)}
+ .rv-row .rv-t{display:none}
+}
+
+/* rv:styles */
+/* The study view as it is in web-ui/src/pages/study: tokens from index.css, layout from QuestionCard, OpenCard, SheetFrame, BottomBar. */
+:root{--lf-bg:#ffffff;--lf-bg2:#f5f7fa;--lf-surface:#e8ecf1;--lf-hover:#dde2e8;--lf-fg:#1a202c;--lf-muted:#64748b;--lf-green:#16a34a;--lf-blue:#2563eb;--lf-purple:#7c3aed;--lf-border:rgba(0,0,0,.10);--lf-danger:#dc2626;--lf-warning:#d97706}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--lf-bg:#161b22;--lf-bg2:#1c2128;--lf-surface:#262c36;--lf-hover:#2d333b;--lf-fg:#c9d1d9;--lf-muted:#8b949e;--lf-green:#56d364;--lf-blue:#58a6ff;--lf-purple:#bc8cff;--lf-border:rgba(255,255,255,.08);--lf-danger:#f85149;--lf-warning:#d29922}}
+:root[data-theme="dark"]{--lf-bg:#161b22;--lf-bg2:#1c2128;--lf-surface:#262c36;--lf-hover:#2d333b;--lf-fg:#c9d1d9;--lf-muted:#8b949e;--lf-green:#56d364;--lf-blue:#58a6ff;--lf-purple:#bc8cff;--lf-border:rgba(255,255,255,.08);--lf-danger:#f85149;--lf-warning:#d29922}
+
+/* ---- screen ---- */
+.lf-screen{position:relative;overflow:hidden;display:flex;flex-direction:column;height:680px;background:var(--lf-bg);color:var(--lf-fg);font:16px/1.6 'Segoe UI',system-ui,-apple-system,sans-serif;letter-spacing:-.01em}
+.rv-mac .lf-screen{height:620px}
+.lf-screen p,.lf-frag p{margin:0}
+.lf-screen button,.lf-frag button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:default}
+.lf-screen svg,.lf-frag svg{flex:none}
+.lf-scroll{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.lf-scroll.lf-end{justify-content:flex-end}
+.lf-wrap{flex:none;width:100%;max-width:672px;margin:0 auto;display:flex;flex-direction:column;gap:10px;padding:0 16px 16px}
+.rv-mac .lf-wrap{gap:14px;padding-top:20px}
+.lf-hrow{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px}
+.rv-phone .lf-hrow{min-height:48px;margin-inline:-16px;padding-inline:16px 8px}
+.lf-hleft{display:flex;align-items:center;gap:8px;min-width:0}
+.lf-hright{display:flex;align-items:center;gap:2px;flex:none}
+.lf-focus{display:inline-flex;align-items:center;gap:2px;font-size:12px;font-weight:500;padding:2px 8px;border-radius:4px;color:var(--lf-warning);background:color-mix(in srgb,var(--lf-warning) 20%,transparent);flex:none}
+.lf-focus svg{fill:currentColor}
+.lf-folder{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.lf-folder.lf-path{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:400;color:var(--lf-muted)}
+.lf-folder.lf-path b{color:var(--lf-fg);font-weight:500}
+.lf-folder.lf-path svg{opacity:.6}
+.lf-ibtn{display:grid;place-items:center;width:36px;height:32px;border-radius:8px;color:var(--lf-muted)}
+.lf-ibtn.lf-on{background:var(--lf-surface);color:var(--lf-fg)}
+.lf-ibtn.lf-endbtn{display:flex;gap:4px;width:auto;padding:0 8px;font-size:14px}
+.lf-pline{height:3px;background:var(--lf-surface);margin:-10px -16px 6px}
+.lf-pbar{height:4px;background:var(--lf-surface);border-radius:999px;overflow:hidden}
+.lf-pline>div,.lf-pbar>div{height:100%;background:var(--lf-blue)}
+.lf-q{display:flex;flex-direction:column;gap:16px}
+.rv-mac .lf-q{background:var(--lf-bg2);border:1px solid var(--lf-border);border-radius:12px;padding:24px}
+.lf-lrow{display:flex;align-items:center;justify-content:space-between}
+.lf-eyebrow{font-size:10px;line-height:1.5;text-transform:uppercase;letter-spacing:.1em;color:var(--lf-muted)}
+.lf-stem{font-size:18px;font-weight:500;line-height:1.4}
+.lf-hint{font-size:14px;color:var(--lf-muted)}
+.lf-opts{display:flex;flex-direction:column;margin:0 -16px;border-block:1px solid var(--lf-border)}
+.lf-opt{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;border-top:1px solid var(--lf-border)}
+.lf-opt:first-child{border-top:0}
+.rv-mac .lf-opts{margin:0;border:0;gap:8px}
+.rv-mac .lf-opt{border:1px solid var(--lf-border);border-radius:8px}
+.lf-letter{width:26px;height:26px;flex:none;border-radius:999px;border:1px solid var(--lf-border);display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--lf-muted)}
+.lf-otext{flex:1;min-width:0}
+
+/* ---- menu ---- */
+.lf-mwrap{position:relative}
+.lf-menu{position:absolute;right:0;top:36px;z-index:4;width:236px;padding:4px;border-radius:8px;border:1px solid var(--lf-border);background:var(--lf-bg);box-shadow:0 10px 30px rgba(0,0,0,.25);display:flex;flex-direction:column;font-size:15px}
+.lf-menu>span{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 12px;border-radius:6px}
+.lf-menu>span>i{font-style:normal;font-size:13px;color:var(--lf-muted)}
+.lf-menu>span.lf-new{color:var(--lf-blue)}
+.lf-menu>div{padding:6px 12px 8px;margin-bottom:4px;border-bottom:1px solid var(--lf-border);font-size:13px;line-height:1.4}
+.lf-menu>div>i{display:block;font-style:normal;color:var(--lf-muted)}
+.lf-menu hr{border:0;border-top:1px solid var(--lf-border);margin:4px 0;width:100%}
+
+/* ---- bottom bar ---- */
+.lf-bbar{flex:none;border-top:1px solid var(--lf-border);padding:12px 16px;background:var(--lf-bg)}
+.rv-phone .lf-bbar{padding-bottom:22px}
+.lf-bin{max-width:672px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+.lf-brow{display:flex;gap:8px;align-items:stretch}
+.lf-bbtn{flex:1;min-width:0;padding:12px 0;border-radius:8px;font-size:14px;font-weight:500;line-height:1.43;border:1px solid var(--lf-border);background:var(--lf-surface);display:inline-flex;justify-content:center;align-items:center;gap:6px;white-space:nowrap}
+.lf-bbtn.lf-fit{flex:none;padding-inline:14px}
+.lf-pbtn{flex:1;padding:12px 0;border-radius:8px;font-size:14px;font-weight:500;line-height:1.43;background:var(--lf-blue);color:#fff;display:inline-flex;justify-content:center;align-items:center}
+.lf-field{flex:1;min-width:0;padding:10px 12px;border-radius:8px;background:var(--lf-bg2);border:1px solid var(--lf-border);color:var(--lf-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lf-field.lf-off{opacity:.5}
+.lf-field q{quotes:"“" "”";color:var(--lf-fg);background:color-mix(in srgb,var(--lf-blue) 18%,transparent);border-radius:4px;padding:1px 5px;margin-right:6px;font-size:14px}
+.lf-rates{display:flex;gap:8px}
+.rv-mac .lf-rates{gap:12px}
+.lf-rate{flex:1;padding:12px 0;border-radius:8px;color:#fff;font-size:14px;font-weight:500;line-height:1.43;text-align:center}
+.lf-rates.lf-has .lf-rate{opacity:.5}
+.lf-rates.lf-has .lf-rate.lf-sug{opacity:1;box-shadow:0 0 0 2px var(--lf-bg),0 0 0 4px var(--lf-fg)}
+.lf-selbar{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-radius:8px;background:var(--lf-fg);color:var(--lf-bg);font-size:14px}
+.lf-selbar>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.85}
+.lf-selbar>b{padding:6px 10px;border-radius:6px;font-weight:600;background:color-mix(in srgb,var(--lf-bg) 16%,transparent)}
+.lf-sel{background:color-mix(in srgb,var(--lf-blue) 30%,transparent);border-radius:3px;position:relative}
+.lf-selpop{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:3px;background:var(--lf-fg);color:var(--lf-bg);border-radius:8px;white-space:nowrap;z-index:3;font-size:14px;font-weight:500;line-height:1;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.lf-selpop>b{font-weight:500;padding:8px 10px;border-radius:6px;display:inline-flex;gap:6px;align-items:center}
+
+/* ---- thread: the blocks of OpenCard ---- */
+.lf-blk{margin-inline:-16px;padding:12px 16px;border-top:1px solid var(--lf-border);display:flex;flex-direction:column;gap:6px}
+.lf-blk.lf-me{background:color-mix(in srgb,var(--lf-blue) 10%,transparent)}
+.rv-mac .lf-blk{margin-inline:0;padding-inline:0}
+.rv-mac .lf-blk.lf-me{padding-inline:16px;border-radius:8px;border-top:0}
+.rv-mac .lf-blk+.lf-blk{margin-top:8px}
+.lf-blk q{quotes:"“" "”";color:var(--lf-muted)}
+.lf-sk{height:14px;border-radius:4px;background:var(--lf-surface)}
+.lf-verdict{font-weight:600;color:var(--lf-green)}
+.lf-verdict span{font-weight:400;font-size:14px;color:var(--lf-muted);margin-left:8px;font-variant-numeric:tabular-nums}
+.lf-points{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:15px}
+.lf-points li{display:flex;align-items:flex-start;gap:8px}
+.lf-points svg{margin-top:5px}
+.lf-points .lf-ok{color:var(--lf-green)}.lf-points .lf-no{color:var(--lf-danger)}
+.lf-pillbtn{align-self:flex-start;font-size:14px;padding:4px 12px;border-radius:999px;border:1px solid var(--lf-border)}
+.lf-links{display:flex;flex-wrap:wrap;gap:6px 20px}
+.lf-link{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:500;color:var(--lf-blue)}
+
+/* ---- sheets: from the bottom on the phone, a dialog on the Mac (SheetFrame) ---- */
+.lf-scrim{position:absolute;inset:0;z-index:5;background:rgba(0,0,0,.4);display:flex;align-items:flex-end}
+.rv-mac .lf-scrim{align-items:center;justify-content:center}
+.lf-sheet{width:100%;height:86%;background:var(--lf-bg);border-radius:16px 16px 0 0;display:flex;flex-direction:column;overflow:hidden}
+.rv-mac .lf-sheet{width:600px;max-width:calc(100% - 40px);border-radius:12px;border:1px solid var(--lf-border)}
+.lf-shead{flex:none;padding:16px 16px 12px;display:flex;flex-direction:column;gap:12px}
+.lf-stitle{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.lf-stitle h3{margin:0;font-size:18px;font-weight:500;line-height:1.35}
+.lf-stitle>svg{color:var(--lf-muted);margin-top:4px}
+.lf-tabs{display:flex;border:1px solid var(--lf-border);border-radius:8px;overflow:hidden;font-size:14px}
+.lf-tabs button{flex:1;padding:6px 0;color:var(--lf-muted);line-height:1.43}
+.lf-tabs button[data-tab]{cursor:pointer}
+.lf-tabs button[aria-pressed="true"]{background:var(--lf-surface);color:var(--lf-fg);font-weight:600}
+.lf-sbody{flex:1;min-height:0;overflow:hidden;padding:0 16px;display:flex;flex-direction:column}
+.lf-sbody.lf-end{justify-content:flex-end}
+.lf-sbody>*{flex:none}
+.lf-sfoot{flex:none;padding:12px 16px 26px;border-top:1px solid var(--lf-border);display:flex;flex-direction:column;gap:8px}
+.rv-mac .lf-shead{padding:20px 24px 12px}
+.rv-mac .lf-sbody{padding:0 24px}
+.rv-mac .lf-sfoot{padding:12px 24px 20px}
+.lf-note{font-size:12px;line-height:1.4;color:var(--lf-muted)}
+.lf-note.lf-warn{color:var(--lf-warning)}
+.lf-empty{padding:4px 0 16px;display:flex;flex-direction:column;gap:12px}
+.lf-lead{font-size:14px;color:var(--lf-muted)}
+.lf-chips{display:flex;flex-wrap:wrap;gap:8px}
+.lf-chip{padding:7px 12px;border-radius:999px;border:1px solid var(--lf-border);font-size:14px;line-height:1.43}
+.lf-divide{margin-inline:-16px;padding:14px 16px 6px;border-top:1px solid var(--lf-border)}
+.rv-mac .lf-divide{margin-inline:0;padding-inline:0}
+
+/* ---- Mac: the same help as a panel docked on the right; the question stays usable. Drawn at 1100 px, scaled to the frame. ---- */
+.rv-frame.rv-mac:has(.lf-side){width:860px}
+.lf-screen.lf-side{flex-direction:row;width:1100px;height:700px;zoom:.78}
+.lf-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.lf-panel{flex:none;width:420px;min-height:0;border-left:1px solid var(--lf-border);background:var(--lf-bg);display:flex;flex-direction:column}
+.lf-panel .lf-shead{padding:20px 20px 12px}
+.lf-panel .lf-sbody{padding:0 20px}
+.lf-panel .lf-sfoot{padding:12px 20px 16px}
+
+/* ---- tutorial (TutorialSheet) ---- */
+.lf-tut{display:flex;flex-direction:column;gap:14px;padding-bottom:16px}
+.lf-cmap{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:8px;background:var(--lf-bg2);border:1px solid var(--lf-border)}
+.lf-cmap>div,.lf-lever{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px}
+.lf-cmap i{font-style:normal;color:var(--lf-muted)}
+.lf-node{padding:2px 10px;border-radius:999px;border:1px solid var(--lf-border);background:var(--lf-bg)}
+.lf-step{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--lf-border)}
+.lf-step h4{margin:0;font-size:16px;font-weight:600;display:flex;gap:10px;align-items:center}
+.lf-step h4 span{width:22px;height:22px;border-radius:999px;background:var(--lf-surface);font-size:12px;display:grid;place-items:center;flex:none;font-variant-numeric:tabular-nums}
+.lf-step p{font-size:15px}
+.lf-step svg{width:100%;max-width:340px;height:auto;display:block}
+.lf-lever i{font-style:normal;color:var(--lf-muted)}
+.lf-up{color:var(--lf-green);font-weight:700}.lf-dn{color:var(--lf-danger);font-weight:700}
+.lf-fb{fill:var(--lf-blue)}.lf-fs{fill:var(--lf-surface)}.lf-sm{stroke:var(--lf-muted)}
+.lf-ts{fill:var(--lf-fg);font-size:13px;font-weight:600}.lf-tm{fill:var(--lf-muted);font-size:12px}
+
+/* ---- diagrams outside a screen ---- */
+.lf-frag{background:var(--lf-bg);color:var(--lf-fg);border:1px solid var(--rv-line);border-radius:10px;padding:16px;font:15px/1.5 'Segoe UI',system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;gap:12px;min-width:0}
+.lf-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.lf-cap{font:500 10.5px/1 var(--rv-mono);text-transform:uppercase;letter-spacing:.12em;color:var(--lf-muted)}
+.lf-ladder{display:flex;flex-direction:column}
+.lf-ladder>div{display:grid;grid-template-columns:minmax(0,1fr) 64px 48px;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--lf-border)}
+.lf-ladder>div:first-child{border-top:0;padding-top:0}
+.lf-ladder>div.lf-new>span:first-child{font-weight:600}
+.lf-ladder i{font-style:normal;font-size:12px;color:var(--lf-muted);text-align:right}
+.lf-ladder>div.lf-new i{color:var(--lf-blue);font-weight:600}
+.lf-pill{color:#fff;font-size:13px;font-weight:500;text-align:center;border-radius:6px;padding:3px 0}
+.lf-dots{display:flex;gap:5px;align-items:center}
+.lf-dots span{width:14px;height:6px;border-radius:3px;background:var(--lf-blue)}
+.lf-dots span.lf-free{background:var(--lf-surface)}
+.lf-dots b{margin-left:8px;font-size:13px;font-weight:500;color:var(--lf-muted);font-variant-numeric:tabular-nums}
+.lf-time{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));row-gap:14px;font-size:13px;line-height:1.3}
+.lf-tick{position:relative;padding-top:16px;color:var(--lf-muted)}
+.lf-tick::before{content:"";position:absolute;left:0;right:0;top:4px;border-top:2px solid var(--lf-surface)}
+.lf-tick::after{content:"";position:absolute;left:0;top:0;width:10px;height:10px;border-radius:999px;background:var(--lf-fg)}
+.lf-tick b{display:block;color:var(--lf-fg);font-weight:600}
+.lf-span{height:26px;border-radius:6px;background:color-mix(in srgb,var(--lf-blue) 18%,transparent);border-left:3px solid var(--lf-blue);display:flex;align-items:center;padding-left:8px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lf-span.lf-alt{background:color-mix(in srgb,var(--lf-purple) 16%,transparent);border-color:var(--lf-purple)}
+.lf-foot{font-weight:300;max-width:70ch}
+.lf-foot li{margin-bottom:5px}
+@media(max-width:600px){
+ .lf-frag{margin-inline:-16px;border-inline:0;border-radius:0}
+ .lf-two{gap:0}
+ .lf-two .lf-frag+.lf-frag{border-top:0}
+}
+/* /rv:styles */
+</style>
+
+<div class="rv-wrap">
+  <div class="rv-bar"><b id="rv-title"></b><div class="rv-dots" id="rv-dots"></div><span id="rv-cnt"></span></div>
+  <main id="rv-step"></main>
+</div>
+
+<script>
+// rv:review
+(function(){
+// A chat with the tutor about the question on screen. Screens follow web-ui/src/pages/study.
+var ICONS = {
+  more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  chev: '<path d="m9 18 6-6-6-6"/>',
+  bulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+  msg: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+  book: '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
+  text: '<path d="M4 6h16M4 12h10M4 18h13"/>'
+};
+function ic(n, s) {
+  return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[n] + '</svg>';
+}
+
+var PATH = ['Medicine', 'Physiology', 'Cardiovascular', 'Heart mechanics'];
+var STEM = 'Which change raises stroke volume through the Frank–Starling mechanism?';
+var OPTS = ['More venous return to the heart', 'Higher afterload', 'Lower end-diastolic volume', 'Stronger vagal stimulation'];
+var Q1 = 'What does preload have to do with this?';
+var A1 = 'Preload is how far filling stretches the ventricle before it contracts. The Frank–Starling mechanism turns more stretch into more force. Look for the option that changes the filling.';
+var Q2 = 'So is it A?';
+var A2 = 'I can’t confirm an option before you answer. Ask yourself which of the four changes how full the ventricle is at the end of diastole.';
+var RATES = [['Again', '#da3633'], ['Hard', '#d29922'], ['Good', '#2ea043'], ['Easy', '#58a6ff']];
+
+/* ---- pieces of the study screen ---- */
+function menu(open) {
+  return '<div class="lf-mwrap"><span class="lf-ibtn' + (open ? ' lf-on' : '') + '">' + ic('more', 20) + '</span>' + (open
+    ? '<div class="lf-menu"><div>' + PATH.join(' › ') + '<i>Card 4 · 14 left</i></div>' +
+      '<span>Difficulty <i>Desk</i></span><span>Original card</span><span>Card details</span>' +
+      '<hr><span class="lf-new">Ask the tutor</span><span>Feedback on question</span></div>'
+    : '') + '</div>';
+}
+function head(c, o) {
+  var folder = c.phone
+    ? '<span class="lf-folder">Heart mechanics</span>'
+    : '<span class="lf-folder lf-path">' + PATH.map(function (s, i) { return i === PATH.length - 1 ? '<b>' + s + '</b>' : '<span>' + s + '</span>'; }).join(ic('chev', 12)) + '</span>';
+  return '<div class="lf-hrow"><div class="lf-hleft"><span class="lf-focus">' + ic('star', 12) + '2</span>' + folder + '</div>' +
+    '<div class="lf-hright">' + (c.phone ? menu(o.menu) : '') + '<span class="lf-ibtn lf-endbtn">' + ic('x', c.phone ? 20 : 16) + (c.phone ? '' : '<span>End</span>') + '</span></div></div>' +
+    '<div class="' + (c.phone ? 'lf-pline' : 'lf-pbar') + '"><div style="width:22%"></div></div>';
+}
+function card(c, o) {
+  return '<div class="lf-q">' +
+    (c.phone ? '' : '<div class="lf-lrow"><span class="lf-eyebrow">' + (o.label || 'Question') + '</span>' + menu(o.menu) + '</div>') +
+    '<div class="lf-stem">' + (o.stem || STEM) + '</div>' + (o.body || '') + '</div>';
+}
+function options() {
+  return '<div class="lf-opts">' + OPTS.map(function (t, i) {
+    return '<div class="lf-opt"><span class="lf-letter">' + 'ABCD'[i] + '</span><span class="lf-otext">' + t + '</span></div>';
+  }).join('') + '</div>';
+}
+function screen(c, o) {
+  var main = '<div class="lf-scroll' + (o.end ? ' lf-end' : '') + '"><div class="lf-wrap">' + head(c, o) + card(c, o) + '</div></div>' +
+    '<div class="lf-bbar"><div class="lf-bin">' + o.bar + '</div></div>';
+  if (o.side) return '<div class="lf-screen lf-side"><div class="lf-main">' + main + '</div><aside class="lf-panel">' + o.side + '</aside></div>';
+  return '<div class="lf-screen"' + (o.tall && !c.phone ? ' style="height:740px"' : '') + '>' + main + (o.sheet || '') + '</div>';
+}
+function row(html) { return '<div class="lf-brow">' + html + '</div>'; }
+var DK = '<span class="lf-bbtn">Don’t know</span>';
+var EXPLAIN = '<span class="lf-bbtn">' + ic('bulb', 16) + 'Explain question</span>';
+function preBar(entry) {
+  if (entry === 'B') return row(DK + '<span class="lf-bbtn">' + ic('msg', 16) + 'Ask the tutor</span>');
+  if (entry === 'C') return row(DK + EXPLAIN);
+  return row(DK + EXPLAIN + '<span class="lf-bbtn lf-fit">' + ic('msg', 16) + 'Ask</span>');
+}
+function rates(sug) {
+  return '<div class="lf-rates' + (sug ? ' lf-has' : '') + '">' + RATES.map(function (r, i) {
+    return '<span class="lf-rate' + (sug === i + 1 ? ' lf-sug' : '') + '" style="background:' + r[1] + '">' + r[0] + '</span>';
+  }).join('') + '</div>';
+}
+function blk(who, html, me) { return '<div class="lf-blk' + (me ? ' lf-me' : '') + '"><div class="lf-eyebrow">' + who + '</div>' + html + '</div>'; }
+function you(t) { return blk('You', '<p>' + t + '</p>', true); }
+function tutor(t) { return blk('Tutor', '<p>' + t + '</p>'); }
+function askRow(ph, off) {
+  return row('<span class="lf-field' + (off ? ' lf-off' : '') + '">' + ph + '</span><span class="lf-bbtn lf-fit"' + (off ? ' style="opacity:.5"' : '') + '>Ask</span>');
+}
+
+/* ---- the tutorial as it is today ---- */
+function tutTop() {
+  var arr = '<i>→</i>';
+  var node = function (t) { return '<span class="lf-node">' + t + '</span>'; };
+  return '<div class="lf-tut"><p class="lf-lead">The parts of the question and how they connect. It does not pick an option.</p>' +
+    '<div class="lf-cmap"><div>' + ['Venous return', 'Filling (EDV)', 'Fibre stretch', 'Force', 'Stroke volume'].map(node).join(arr) + '</div>' +
+    '<div>' + node('Afterload') + '<i>→<b class="lf-dn">−</b></i>' + node('Stroke volume') + '</div></div>' +
+    '<div class="lf-step"><h4><span>1</span>Stroke volume</h4><p>What one ventricle ejects per beat: the filling at the end of diastole minus what stays behind.</p>' +
+    '<svg viewBox="0 0 320 128" role="img" aria-label="Of 120 ml filling, 70 ml are ejected and 50 ml remain">' +
+    '<rect x="110" y="20" width="70" height="52" class="lf-fb"/><rect x="110" y="72" width="70" height="38" class="lf-fs"/>' +
+    '<path d="M100 20 H94 V110 H100" fill="none" class="lf-sm"/>' +
+    '<text x="86" y="60" text-anchor="end" class="lf-ts">EDV</text><text x="86" y="76" text-anchor="end" class="lf-tm">120 ml</text>' +
+    '<text x="192" y="42" class="lf-ts">SV 70 ml</text><text x="192" y="58" class="lf-tm">ejected</text>' +
+    '<text x="192" y="90" class="lf-ts">ESV 50 ml</text><text x="192" y="106" class="lf-tm">stays behind</text></svg></div>' +
+    '<div class="lf-step"><h4><span>2</span>Filling sets the preload</h4><p>More venous return fills the ventricle further before it contracts.</p></div></div>';
+}
+function tutTail() {
+  var lever = function (a, up, b, down, note) {
+    return '<div class="lf-lever"><span class="lf-node">' + a + ' <b class="lf-up">↑</b></span><i>→</i><span class="lf-node">' + b + ' <b class="' + (down ? 'lf-dn">↓' : 'lf-up">↑') + '</b></span><i>' + note + '</i></div>';
+  };
+  return '<div class="lf-tut"><div class="lf-step"><h4><span>5</span>Other levers on stroke volume</h4><p>Not every change works through filling.</p>' +
+    lever('Filling', 1, 'Stroke volume', 0, 'Frank–Starling') + lever('Afterload', 1, 'Stroke volume', 1, 'harder to eject') + lever('Vagus', 1, 'Heart rate', 1, 'acts on the pacemaker') +
+    '</div></div>';
+}
+function helpInner(o) {
+  var tabs = o.tabs ? '<div class="lf-tabs">' + [['tut', 'Tutorial'], ['chat', 'Chat']].map(function (t) {
+    return '<button type="button"' + (o.tabKey ? ' data-tab="' + t[0] + '" data-key="' + o.tabKey + '"' : '') + ' aria-pressed="' + (o.tabs === t[0]) + '">' + t[1] + '</button>';
+  }).join('') + '</div>' : '';
+  return '<div class="lf-shead"><div class="lf-stitle"><div><div class="lf-eyebrow">' + o.eyebrow + '</div><h3>' + o.title + '</h3></div>' + ic('x', 20) + '</div>' + tabs + '</div>' +
+    '<div class="lf-sbody' + (o.end ? ' lf-end' : '') + '">' + o.body + '</div>' + (o.foot ? '<div class="lf-sfoot">' + o.foot + '</div>' : '');
+}
+function sheet(o) { return '<div class="lf-scrim"><div class="lf-sheet">' + helpInner(o) + '</div></div>'; }
+/* Tutorial and Chat in one place: a sheet over the question on the phone, a panel on the right on the Mac. */
+function help(c, o) {
+  var bar = preBar(entryOf(c));
+  return c.phone ? screen(c, { body: options(), bar: bar, sheet: sheet(o) }) : screen(c, { body: options(), bar: bar, side: helpInner(o) });
+}
+
+/* ---- the chat, in the place picked in step 1 ---- */
+function placeOf(c) { var p = c.pick('place'); return p === 'B' || p === 'C' ? p : 'A'; }
+function entryOf(c) { var p = c.pick('entry'); return p === 'B' || p === 'C' ? p : 'A'; }
+function capNote(c) {
+  var p = c.pick('rating');
+  if (p === 'none') return '';
+  return '<p class="lf-note">Asked before answering: the suggested rating stops at ' + (p === 'good' ? 'Good' : 'Hard') + '.</p>';
+}
+function chat(c, place, o) {
+  var ask = askRow('Ask about this question');
+  if (place === 'C') return screen(c, { end: true, body: options() + o.rows, bar: ask + row(DK + EXPLAIN) + (o.note || '') });
+  if (place === 'B') return screen(c, { body: options(), bar: preBar(entryOf(c)), sheet: sheet({ eyebrow: 'Explain the question', title: 'What you need to answer it', end: true, body: tutTail() + '<div class="lf-divide lf-eyebrow">Your questions</div>' + o.rows, foot: ask + (o.note || '') }) });
+  return help(c, { eyebrow: 'Ask the tutor', title: 'About this question', tabs: 'chat', tabKey: o.tabKey, end: !!o.end, body: o.rows, foot: ask + (o.note || '') });
+}
+
+var SPEC = '<ol class="lf-foot">' + [
+  'Every written question (choice, gap, open) gets a chat with the tutor about that question.',
+  'Help is one place with two tabs, Tutorial and Chat. On the phone it is a sheet from the bottom. On the Mac it is a panel docked on the right: the question stays visible and can be answered with the panel open.',
+  'The Mac panel stays open from card to card until you close it, and starts empty on each card. In a window too narrow for both it falls back to the dialog. <i>(assumed)</i>',
+  'One button, Ask the tutor, replaces Explain question in the bottom bar and opens Chat. The tutorial is written when its tab is first opened. After the answer the button is a link under the explanation.',
+  'Selected words get Define, Tutorial and Ask. Ask quotes them into the message.',
+  'The tutor knows the card, the question with its options and answer, your answer once given, and the tutorial if one was written. <i>(assumed)</i>',
+  'The tutor answers anything at any time, also before you answer.',
+  'Asking before the answer caps the suggested rating at Good. Opening the Tutorial tab before the answer still caps it at Hard.',
+  'No starter questions: an empty chat is the field alone.',
+  'Answers are plain text of up to four sentences, shown when complete, with a skeleton while the tutor writes. <i>(assumed)</i>',
+  'No limit on questions per card. The thread ends with the rating and nothing is stored. Open questions: the follow-up field becomes this chat, which starts from your answer and its grade.',
+  'States: empty, writing, failed (the message stays in the field, Try again), tutor paused (credits), no tutor key (no chat). The microphone shows where the session allows dictation. Unchanged: tutorial content, Define, feedback, rating buttons, tickets across two devices.'
+].map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ol>';
+
+var REVIEW = {
+  title: 'Question chat',
+  key: 'learnforge.question-chat',
+  state: {},
+  on: {
+    click: function (e, c) {
+      var b = e.target.closest('[data-tab]');
+      if (!b) return false;
+      c.state['tab_' + b.dataset.key] = b.dataset.tab;
+      return true;
+    }
+  },
+  footer: SPEC,
+  footerLabel: 'Spec in 12 lines, as decided',
+  steps: [
+    {
+      id: 'place', label: 'Place', q: 'Where does the chat live?', frames: true, variants: true,
+      pic: function (c) {
+        if (c.variant === 'A' && c.state.tab_place === 'tut') {
+          return help(c, { eyebrow: 'Explain the question', title: 'What you need to answer it', tabs: 'tut', tabKey: 'place', body: tutTop() });
+        }
+        return chat(c, c.variant, { rows: you(Q1) + tutor(A1), note: capNote(c), tabKey: 'place' });
+      },
+      options: [
+        { id: 'A', t: 'Tab in the help sheet', rec: true, s: 'Tutorial and Chat share one place: a sheet on the phone, a panel on the right on the Mac, where the question stays usable. Try the tabs.',
+          more: ['The sheet (SheetFrame) and the two-way switch (Front / Back in the card sheet) both exist already.', 'A quick question needs no tutorial first: one short model call, no tutorial call.', 'Against: one more control in the head of the sheet.'] },
+        { id: 'B', t: 'Under the tutorial', s: 'Your questions continue below the last step. The chat always comes after a tutorial.',
+          more: ['Every chat starts with a full tutorial call, even for a one-line question.', 'Steps, diagrams and thread share one long scroll.'] },
+        { id: 'C', t: 'Under the question', s: 'The thread grows on the card, as follow-ups on open questions do today.',
+          more: ['Same blocks as the follow-ups of an open card today.', 'Before the answer the bottom bar grows by a row, and on a phone the question scrolls out of view after two messages.'] }
+      ]
+    },
+    {
+      id: 'entry', label: 'Entry', q: 'How do you open it before answering?', frames: true, variants: true,
+      pic: function (c) { return screen(c, { body: options(), bar: preBar(c.variant), menu: c.variant === 'C' }); },
+      options: [
+        { id: 'A', t: 'Ask button', rec: true, s: 'Explain question stays one tap away. Ask sits beside it.',
+          more: ['Open cards already carry three buttons in this bar.', 'On multi-answer cards the bar also holds Check, so Ask shrinks to its icon there.', 'After the answer both become links under the explanation.'] },
+        { id: 'B', t: 'One tutor button', s: 'One door for all help. The tutorial moves one tap further, into the sheet.',
+          more: ['Two buttons instead of three.', 'Changes the one-tap tutorial you said works well.'] },
+        { id: 'C', t: 'Menu and tutorial', s: 'The bottom bar stays as it is. The chat is in the “…” menu and a tab of the tutorial.',
+          more: ['Cleanest bar, least visible: a stuck learner has to know the menu.'] }
+      ]
+    },
+    {
+      id: 'select', label: 'Selection', q: 'Ask about selected words too?', frames: true,
+      why: 'The words are quoted into your message, so “why this?” needs no retyping.',
+      more: ['Both selection toolbars take a third action without a layout change; on the phone the quoted words shorten.', 'Against: three choices on every selection instead of two.'],
+      pic: function (c) {
+        var acts = function (tag) { return '<' + tag + '>' + (tag === 'b' && !c.phone ? ic('text', 14) : '') + 'Define</' + tag + '><' + tag + '>' + (!c.phone ? ic('book', 14) : '') + 'Tutorial</' + tag + '><' + tag + '>' + (!c.phone ? ic('msg', 14) : '') + 'Ask</' + tag + '>'; };
+        var stem = 'Which change raises stroke volume through the <span class="lf-sel">Frank–Starling mechanism' + (c.phone ? '' : '<span class="lf-selpop">' + acts('b') + '</span>') + '</span>?';
+        var bar = (c.phone ? '<div class="lf-selbar"><span>“Frank–Starling mechanism”</span>' + acts('b') + '</div>' : '') + preBar(entryOf(c));
+        return screen(c, { stem: stem, body: options(), bar: bar });
+      },
+      options: [
+        { id: 'yes', t: 'Add Ask', s: 'third action beside Define and Tutorial', rec: true },
+        { id: 'no', t: 'Leave two', s: 'Define and Tutorial only' }
+      ]
+    },
+    {
+      id: 'before', label: 'Before the answer', q: 'What may the tutor say before you answer?', frames: true,
+      why: 'A chat that confirms an option turns every card into a lookup.',
+      more: ['The tutorial follows this rule today: it explains the parts and picks no option.', 'It is a rule in the prompt, so a model can still slip. The cap on the rating covers that case.', 'Locked is the safest, but then a term you do not know stops you before you can even try.'],
+      pic: function (c) { return chat(c, placeOf(c), { rows: you(Q1) + tutor(A1) + you(Q2) + tutor(A2), note: capNote(c), end: true }); },
+      options: [
+        { id: 'hints', t: 'Hints, no answer', s: 'explains and nudges, never names or confirms an option', rec: true },
+        { id: 'any', t: 'Anything', s: 'it may give the answer away' },
+        { id: 'locked', t: 'Nothing', s: 'the chat opens only after the answer' }
+      ]
+    },
+    {
+      id: 'rating', label: 'Rating', q: 'Does asking before the answer cap the rating?',
+      why: 'With help before the answer, the recall was not yours alone.',
+      more: ['Today a term caps the suggestion at Good and a tutorial at Hard.', 'It is only the suggestion: all four buttons stay tappable.', 'Against Hard: one clarifying question then weighs as much as a whole tutorial.'],
+      pic: function () {
+        var rung = function (t, r, when, isNew) { return '<div' + (isNew ? ' class="lf-new"' : '') + '><span>' + t + '</span><span class="lf-pill" style="background:' + RATES[r][1] + '">' + RATES[r][0] + '</span><i>' + when + '</i></div>'; };
+        return '<div class="lf-frag"><div class="lf-cap">Help before the answer · highest suggested rating</div><div class="lf-ladder">' +
+          rung('Tapped or defined a term', 2, 'today') + rung('Asked the tutor', 1, 'new', true) + rung('Opened a tutorial', 1, 'today') + '</div></div>' +
+          '<div class="lf-frag"><div class="lf-cap">Answered right, after asking</div>' + rates(2) + '<p class="lf-note">Asked before answering: the suggested rating stops at Hard.</p></div>';
+      },
+      options: [
+        { id: 'hard', t: 'Cap at Hard', s: 'like a tutorial', rec: true },
+        { id: 'good', t: 'Cap at Good', s: 'like a term lookup' },
+        { id: 'none', t: 'No cap', s: 'you tap the rating yourself anyway' }
+      ]
+    },
+    {
+      id: 'starters', label: 'Starters', q: 'Starter questions in an empty chat?', frames: true, variants: true,
+      pic: function (c) {
+        var lead = c.pick('before') === 'any' ? '' : '<p class="lf-lead">Before you answer, the tutor gives hints, not the answer.</p>';
+        var chips = '<div class="lf-chips">' + ['Give me a hint', 'Explain it simpler', 'Give an example'].map(function (t) { return '<span class="lf-chip">' + t + '</span>'; }).join('') + '</div>';
+        return chat(c, placeOf(c), { rows: '<div class="lf-empty">' + lead + (c.variant === 'A' ? chips : '') + '</div>', note: capNote(c) });
+      },
+      options: [
+        { id: 'A', t: 'Three chips', rec: true, s: 'One tap sends the question. After the answer they change to “Why is B wrong?”, “Explain it simpler”, “How do I remember this?”.',
+          more: ['A tap-only session never opens the keyboard today; chips keep it that way.', 'Against: ready-made questions can crowd out your own.'] },
+        { id: 'B', t: 'Field only', s: 'Nothing to read, but every question is typed or dictated.' }
+      ]
+    },
+    {
+      id: 'open', label: 'Open questions', q: 'Open questions: this chat, or today’s follow-ups?', frames: true, variants: true,
+      pic: function (c) {
+        var one = c.variant === 'A';
+        var body = blk('Your answer', '<p>More volume fills the ventricle further. The fibres stretch and contract harder.</p>', true) +
+          blk('Tutor', '<p class="lf-verdict">Mostly right<span>85 %</span></p><p>You name filling and stretch. The step before them is missing.</p>' +
+            '<ul class="lf-points"><li><span class="lf-ok">' + ic('check', 16) + '</span>More filling stretches the fibres</li><li><span class="lf-ok">' + ic('check', 16) + '</span>Stretched fibres contract harder</li><li><span class="lf-no">' + ic('x', 16) + '</span>The saline raises venous return first</li></ul>' +
+            '<span class="lf-pillbtn">Show model answer</span>') +
+          '<div class="lf-links"><span class="lf-link">' + ic('bulb', 16) + 'Explain question</span>' + (one ? '<span class="lf-link">' + ic('msg', 16) + 'Ask the tutor</span>' : '') + '</div>';
+        return screen(c, { tall: true, label: 'Open question', stem: 'A patient gets 1 L of saline IV, and stroke volume rises within minutes. Explain why.', body: body, bar: (one ? '' : askRow('Ask a follow-up')) + rates(3) });
+      },
+      options: [
+        { id: 'A', t: 'One chat', rec: true, s: 'The follow-up field goes. Ask the tutor opens the chat, which starts from your answer and its grade.',
+          more: ['One prompt, one limit and one component instead of two.', 'Choice and gap cards get the same link after the answer.', 'Against: a follow-up on an open card costs one tap more than today.'] },
+        { id: 'B', t: 'Keep follow-ups', s: 'Open cards keep the field above the rating. The other cards get the chat.' }
+      ]
+    },
+    {
+      id: 'limit', label: 'Limit', q: 'How many questions per card?',
+      why: 'Each one is a model call on your key. Open cards allow 5 follow-ups today.',
+      more: ['The server enforces the limit from the length of the thread.', 'The whole thread travels with every question, so late questions cost more than early ones.', 'Answers stay at four sentences either way.'],
+      pic: function () {
+        var dots = function (n, of) { var h = ''; for (var i = 0; i < of; i++) h += '<span' + (i < n ? '' : ' class="lf-free"') + '></span>'; return '<div class="lf-dots">' + h + '<b>' + (of - n) + ' of ' + of + ' left</b></div>'; };
+        return '<div class="lf-two"><div class="lf-frag"><div class="lf-cap">From the 8th question</div>' + dots(8, 10) + askRow('Ask about this question') + '</div>' +
+          '<div class="lf-frag"><div class="lf-cap">After the 10th</div>' + dots(10, 10) + askRow('Ask about this question', true) + '<p class="lf-note">10 questions asked on this card. Rate it to go on.</p></div></div>';
+      },
+      options: [
+        { id: 'ten', t: '10', s: 'the counter shows when 3 are left', rec: true },
+        { id: 'five', t: '5', s: 'as follow-ups today' },
+        { id: 'none', t: 'No limit', s: 'and no counter' }
+      ]
+    },
+    {
+      id: 'keep', label: 'After the rating', q: 'What happens to the chat after the rating?',
+      why: 'Follow-ups live only in the browser today. Keeping them means a new table.',
+      more: ['Today the browser sends the whole thread with each question and the server saves nothing.', 'Kept would be a table like the stored tutorials, cleared when the card changes and shared by both devices.', 'Against Gone: a good explanation is lost. Saving single answers to the card could come later.'],
+      pic: function () {
+        var tick = function (b, t) { return '<div class="lf-tick"><b>' + b + '</b>' + t + '</div>'; };
+        return '<div class="lf-frag"><div class="lf-time">' + tick('Question', 'shown') + tick('Answer', 'checked') + tick('Rating', 'next card') + tick('Next visit', 'days later') +
+          '<div class="lf-span" style="grid-column:1 / 3">Gone: chat open</div>' +
+          '<div class="lf-span lf-alt" style="grid-column:1 / 5">Kept: chat open, then readable again</div></div></div>';
+      },
+      options: [
+        { id: 'gone', t: 'Gone', s: 'the thread ends with the card', rec: true },
+        { id: 'kept', t: 'Kept with the card', s: 'the next visit shows the earlier chat until the card changes' }
+      ]
+    }
+  ]
+};
+window.REVIEW=REVIEW;
+})();
+// /rv:review
+</script>
+
+<script>
+/* ---- engine: leave as it is ---- */
+(function(){
+var R=window.REVIEW,ST=R.steps,N=ST.length,KEY=(R.key||"review")+".v1",DOC="review/"+(R.doc||"answers");
+var S={i:0,ans:{},variant:{},phone:innerWidth<760,noteOpen:false,otherOpen:false,otherEmpty:false,noteSaved:false,moreOpen:false,sent:null,send:""};
+try{var o=JSON.parse(localStorage.getItem(KEY)||"null");if(o&&o.ans){S.ans=o.ans;S.i=Math.max(0,Math.min(o.i||0,N));S.sent=o.sent||null}}catch(e){}
+var $=function(id){return document.getElementById(id)};
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+/* every step also offers Other: the written note is then the answer */
+var OTHER={id:"__other",t:"Other",s:"write your own answer"};
+function opt(st,id){if(id===OTHER.id)return OTHER;for(var k=0;k<st.options.length;k++)if(st.options[k].id===id)return st.options[k];return null}
+function rec(st){for(var k=0;k<st.options.length;k++)if(st.options[k].rec)return st.options[k];return st.options[0]}
+function count(){return ST.filter(function(st){return (S.ans[st.id]||{}).pick}).length}
+function text(){return ST.map(function(st,i){var a=S.ans[st.id]||{},p=opt(st,a.pick);return (i+1)+" "+st.label+": "+(p?p.t:"open")+(a.note?" — "+a.note:"")}).join("\n")}
+/* what a picture function gets */
+var ctx={state:R.state||{},phone:false,variant:null,pick:function(id){return (S.ans[id]||{}).pick||null},rerender:function(){render()}};
+function draw(x){return typeof x==="function"?x(ctx):(x||"")}
+
+/* ---- saving: this browser, the page's own store, and at Finish a comment that reaches Claude ---- */
+var ref=null,chain=Promise.resolve(),comments=null,canSend="off";
+function persist(remote){
+ try{localStorage.setItem(KEY,JSON.stringify({ans:S.ans,i:S.i,sent:S.sent}))}catch(e){}
+ if(!remote||!ref)return Promise.resolve(false);
+ var body={title:R.title,answers:JSON.parse(JSON.stringify(S.ans)),text:text(),answered:count(),of:N,sent:S.sent,at:new Date().toISOString()};
+ chain=chain.then(function(){return ref.set(body)}).then(function(){return true},function(){return false});
+ return chain;
+}
+function use(name){try{return window.claude&&window.claude.use?window.claude.use(name).then(function(x){return x},function(){return null}):Promise.resolve(null)}catch(e){return Promise.resolve(null)}}
+use("db").then(function(db){
+ if(!db)return;var r=db.doc(DOC),t=setTimeout(function(){ref=r},10000);
+ r.get().then(function(snap){clearTimeout(t);ref=r;var d=snap.exists?snap.data():null;
+  if(d&&d.answers&&!Object.keys(S.ans).length){S.ans=JSON.parse(JSON.stringify(d.answers));S.sent=d.sent||null;render()}
+ },function(){clearTimeout(t)});
+});
+function askSend(){if(comments&&comments.canSendToClaude)comments.canSendToClaude().then(function(v){if(v!==canSend){canSend=v;if(S.i>=N)render()}},function(){})}
+use("comments").then(function(c){if(c&&c.sendToClaude){comments=c;askSend()}});
+function finish(){
+ S.send="sending";render();
+ var saved=persist(true),t=text(),head="Review finished: "+R.title+" · "+count()+" of "+N+" answered.\n";
+ var long=new TextEncoder().encode(head+t).length>3600;
+ var msg=head+(long?"The answers are too long for a comment. Read them from this page's store, document "+DOC+".":t);
+ function fallback(){saved.then(function(ok){S.send=ok?"saved":"local";render()})}
+ if(comments&&canSend==="available"){
+  comments.anchorFor($("rv-end")).then(function(a){return comments.sendToClaude({anchor:a,text:msg})}).then(function(){
+   S.sent=new Date().toISOString();S.send="sent";persist(true);render();
+  },function(e){if(e&&e.code==="consent_required"){S.send="consent";render()}else fallback()});
+ }else fallback();
+}
+
+/* ---- drawing ---- */
+function seg(items,attr,cur){return "<span class='rv-seg'>"+items.map(function(it){return "<button data-rv-"+attr+"='"+it[0]+"' aria-pressed='"+(cur===it[0])+"'>"+it[1]+"</button>"}).join("")+"</span>"}
+function more(m){if(!m)return "";return "<details class='rv-more'"+(S.moreOpen?" open":"")+"><summary>Why, in detail</summary>"+(Array.isArray(m)?"<ul>"+m.map(function(x){return "<li>"+x+"</li>"}).join("")+"</ul>":m)+"</details>"}
+function optBtn(o,a,label){return "<button class='rv-opt"+(o.rec?" rv-rec":"")+"' data-rv-pick='"+o.id+"' aria-pressed='"+(a.pick===o.id&&!S.otherOpen)+"'>"+(label?"":o.pic?"<div class='rv-tv'>"+draw(o.pic)+"</div>":"")+"<b>"+(label||o.t)+"</b>"+(!label&&o.s?"<span class='rv-s'>"+o.s+"</span>":"")+(o.rec?"<span class='rv-tag'>recommended</span>":"")+"</button>"}
+function otherBtn(){return "<button class='rv-opt rv-other' data-rv-nav='other' aria-pressed='"+S.otherOpen+"'><b>"+OTHER.t+"</b><span class='rv-s'>"+OTHER.s+"</span></button>"}
+function stepHtml(st,i){
+ var a=S.ans[st.id]||{};if(a.pick===OTHER.id)S.otherOpen=true;
+ ctx.phone=!!(st.frames&&S.phone);ctx.variant=st.variants?(S.variant[st.id]||(a.pick!==OTHER.id&&a.pick)||rec(st).id):null;
+ var h="<p class='rv-kick'>"+st.label+"</p><h1 class='rv-q'>"+st.q+"</h1>",bar="";
+ if(st.variants)bar+=seg(st.options.map(function(o){return [o.id,o.id+" · "+o.t]}),"variant",ctx.variant);
+ if(st.frames)bar+=seg([["mac","Mac"],["phone","iPhone"]],"view",S.phone?"phone":"mac");
+ if(st.pic||bar)h+="<div class='rv-vis'>"+(bar?"<div class='rv-vbar'>"+bar+"</div>":"")+(st.pic?(st.frames?"<div class='rv-sc'><div class='rv-frame "+(S.phone?"rv-phone":"rv-mac")+"'>"+draw(st.pic)+"</div></div>":"<div class='rv-pic'>"+draw(st.pic)+"</div>"):"")+"</div>";
+ if(st.variants){var v=opt(st,ctx.variant);h+=(v.s?"<p class='rv-why'>"+v.s+"</p>":"")+more(v.more||st.more)+"<div class='rv-opts'>"+optBtn(v,a,"Take "+v.id+" · "+v.t)+otherBtn()+"</div>"}
+ else h+=(st.why?"<p class='rv-why'>"+st.why+"</p>":"")+more(st.more)+"<div class='rv-opts'>"+st.options.map(function(o){return optBtn(o,a)}).join("")+otherBtn()+"</div>";
+ if(S.noteOpen||S.otherOpen||a.note)h+="<div class='rv-note'><textarea id='rv-note' data-rv-step='"+st.id+"' rows='3' placeholder='"+(S.otherOpen?"Your own answer":"Note for Claude, e.g. “B, but …”")+"'>"+esc(a.note||"")+"</textarea><span class='rv-hint' id='rv-hint'></span>"+(S.otherOpen?"<div><button class='rv-btn rv-ink' data-rv-nav='other-save'>Save and continue</button></div>":"")+"</div>";
+ return h+"<div class='rv-nav'>"+(i?"<button class='rv-btn rv-gh' data-rv-nav='back'>‹ Back</button>":"")+(S.noteOpen||S.otherOpen||a.note?"":"<button class='rv-btn rv-gh' data-rv-nav='note'>+ note</button>")+"<span class='rv-sp'></span><button class='rv-btn rv-gh' data-rv-nav='skip'>Skip ›</button></div>";
+}
+function endHtml(){
+ var can=comments&&canSend==="available",sent=S.send==="sent"||(S.sent&&!S.send);
+ var msg=sent?"✓ Sent to Claude":({sending:"Sending …",consent:"Not sent. Allow the page to comment, then press again.",saved:"✓ Saved. Say “done” to Claude in the chat.",local:"Could not save. Copy the answers into the chat."})[S.send]||"";
+ return "<p class='rv-kick'>Done</p><h1 class='rv-q' id='rv-end'>Your answers</h1><div class='rv-list'>"+ST.map(function(st,i){var a=S.ans[st.id]||{},p=opt(st,a.pick);return "<button class='rv-row' data-rv-go='"+i+"'><span class='rv-n'>"+(i+1)+"</span><span class='rv-t'>"+st.label+"</span><span class='rv-v"+(p?"":" rv-open")+"'>"+(p?p.t:"open")+(a.note?"<small>"+esc(a.note)+"</small>":"")+"</span></button>"}).join("")+"</div>"+
+  "<div class='rv-end'><button class='rv-btn rv-ink' id='rv-finish'"+(S.send==="sending"?" disabled":"")+">"+(sent?"Send again":can?"Send to Claude":"Finish")+"</button><span class='rv-status"+(S.send==="consent"||S.send==="local"?" rv-no":"")+"' id='rv-status'>"+msg+"</span></div>"+
+  (S.send==="local"?"<pre class='rv-txt' id='rv-txt'>"+esc(text())+"</pre><div><button class='rv-btn' id='rv-copy'>Copy</button></div>":"")+
+  (R.footer?"<details class='rv-foot'><summary>"+(R.footerLabel||"More")+"</summary>"+R.footer+"</details>":"");
+}
+function hint(){var h=$("rv-hint");if(!h)return;h.className="rv-hint"+(S.noteSaved?" rv-okc":"");h.textContent=S.otherEmpty?"Write your answer first":S.otherOpen?"Enter saves and continues · Shift+Enter starts a new line":S.noteSaved?"✓ Saved":"Enter saves · Shift+Enter starts a new line"}
+function grow(n){n.style.height="auto";n.style.height=Math.max(78,n.scrollHeight+2)+"px"}
+function render(){
+ var end=S.i>=N,keep=document.activeElement&&document.activeElement.id;
+ $("rv-title").textContent=R.title;
+ $("rv-dots").innerHTML=ST.map(function(st,i){var a=S.ans[st.id];return "<button class='rv-dot"+(i===S.i?" rv-cur":a&&a.pick?" rv-done":i<S.i?" rv-skip":"")+"' data-rv-go='"+i+"' aria-label='"+(i+1)+" "+esc(st.label)+"'></button>"}).join("");
+ $("rv-cnt").textContent=end?"done":(S.i+1)+" / "+N;
+ $("rv-step").innerHTML=end?endHtml():stepHtml(ST[S.i],S.i);
+ var n=$("rv-note");if(n){grow(n);hint()}
+ if(keep&&keep!=="rv-note"&&$(keep))$(keep).focus();
+ if(end)askSend();
+}
+function keepNote(){var n=$("rv-note");if(!n||S.i>=N||n.getAttribute("data-rv-step")!==ST[S.i].id)return;var id=ST[S.i].id,a=S.ans[id]||(S.ans[id]={}),v=n.value.trim();if(v!==(a.note||"")){S.sent=null;S.send=""}if(v)a.note=v;else{delete a.note;if(a.pick===OTHER.id)delete a.pick}}
+function saveNote(){keepNote();S.noteSaved=true;persist(true);hint()}
+function saveOther(){keepNote();var id=ST[S.i].id,a=S.ans[id]||(S.ans[id]={});if(!a.note){S.otherEmpty=true;hint();var n=$("rv-note");if(n)n.focus();return}a.pick=OTHER.id;S.otherEmpty=false;S.sent=null;S.send="";persist(true);go(S.i+1)}
+function go(i){keepNote();S.i=Math.max(0,Math.min(N,i));S.noteOpen=false;S.otherOpen=false;S.otherEmpty=false;S.moreOpen=false;S.noteSaved=S.i<N&&!!(S.ans[ST[S.i].id]||{}).note;persist(S.i>=N);render();window.scrollTo(0,0)}
+function pick(id){var st=ST[S.i];keepNote();(S.ans[st.id]||(S.ans[st.id]={})).pick=id;S.sent=null;S.send="";persist(true);go(S.i+1)}
+
+document.addEventListener("click",function(e){
+ var sm=e.target.closest(".rv-more>summary");if(sm){S.moreOpen=!sm.parentNode.open;return}
+ var t=e.target.closest("[data-rv-pick],[data-rv-variant],[data-rv-view],[data-rv-go],[data-rv-nav],#rv-finish,#rv-copy");
+ if(!t){if(S.i<N&&R.on&&R.on.click&&R.on.click(e,ctx))render();return}
+ var d=t.dataset;
+ if(t.id==="rv-finish")return finish();
+ if(t.id==="rv-copy"){(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(text()):Promise.reject()).then(function(){t.textContent="Copied"},function(){var r=document.createRange();r.selectNodeContents($("rv-txt"));var s=getSelection();s.removeAllRanges();s.addRange(r)});return}
+ if(d.rvPick)return pick(d.rvPick);
+ if(d.rvGo)return go(+d.rvGo);
+ if(d.rvNav==="back")return go(S.i-1);
+ if(d.rvNav==="skip")return go(S.i+1);
+ if(d.rvNav==="note"){S.noteOpen=true;render();var n=$("rv-note");if(n)n.focus();return}
+ if(d.rvNav==="other"){keepNote();S.otherOpen=true;S.otherEmpty=false;render();var m=$("rv-note");if(m){m.focus();m.setSelectionRange(m.value.length,m.value.length)}return}
+ if(d.rvNav==="other-save")return saveOther();
+ if(d.rvVariant){keepNote();S.variant[ST[S.i].id]=d.rvVariant}
+ if(d.rvView){keepNote();S.phone=d.rvView==="phone"}
+ render();
+});
+document.addEventListener("input",function(e){if(e.target.id==="rv-note"){S.noteSaved=false;keepNote();persist(false);grow(e.target);hint()}});
+document.addEventListener("change",function(e){
+ if(e.target.id==="rv-note"){if(S.i<N&&e.target.getAttribute("data-rv-step")===ST[S.i].id)saveNote();return}
+ if(S.i<N&&R.on&&R.on.change&&R.on.change(e,ctx))render();
+});
+document.addEventListener("toggle",function(e){if(e.target.classList&&e.target.classList.contains("rv-more"))S.moreOpen=e.target.open},true);
+document.addEventListener("keydown",function(e){
+ var el=e.target,tg=el.tagName;if(e.metaKey||e.ctrlKey||e.altKey)return;
+ if(el.id==="rv-note"){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();if(S.otherOpen)saveOther();else{saveNote();el.blur()}}return}
+ if(tg==="INPUT"||tg==="TEXTAREA"||tg==="SELECT"||S.i>=N)return;
+ if(e.key==="ArrowLeft")go(S.i-1);
+ else if(e.key==="ArrowRight")go(S.i+1);
+ else if(e.key==="Enter"&&tg!=="BUTTON"&&tg!=="A"&&tg!=="SUMMARY"){var st=ST[S.i];pick(st.variants?(S.variant[st.id]||rec(st).id):rec(st).id)}
+});
+S.noteSaved=S.i<N&&!!(S.ans[ST[S.i].id]||{}).note;
+render();
+})();
+</script>

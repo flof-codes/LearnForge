@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Lightbulb, X } from 'lucide-react';
+import { Check, MessageCircle, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import RatingButtons from '../../components/RatingButtons';
 import { tutorService } from '../../api/tutor';
@@ -13,13 +13,13 @@ import { barButton, primaryButton } from './buttons';
 import type { QuestionAnswer } from './QuestionCard';
 import { useStudyHelp, type HelpProps } from './useStudyHelp';
 import { SelectionBar, SelectionPopover, DefinitionBox, RewriteNote } from './StudyHelp';
-import TutorialSheet from './TutorialSheet';
+import HelpPanel from './HelpPanel';
 import FeedbackSheet from './FeedbackSheet';
 import { useIsPhone } from '../../hooks/useIsPhone';
 import { useTextSelection } from '../../hooks/useTextSelection';
 import { dictationSupported } from '../../hooks/useDictation';
-import { suggestedRating, tutorErrorKey, isStaleTicket, FOLLOW_UP_LIMIT } from '../../utils/tutor';
-import type { OpenGrade, TutorQuestion } from '../../types';
+import { suggestedRating, tutorErrorKey, isStaleTicket } from '../../utils/tutor';
+import type { ChatAnswered, OpenGrade, TutorQuestion } from '../../types';
 
 interface Props extends HelpProps {
   item: Extract<TutorQuestion, { form: 'open' }>;
@@ -37,48 +37,40 @@ interface Props extends HelpProps {
   dictate?: boolean;
 }
 
-interface Message { role: 'user' | 'assistant'; text: string }
-
 const field = 'flex-1 min-w-0 px-3 py-2.5 rounded-lg bg-bg-secondary border border-border text-text-primary focus:outline-none focus:border-accent-blue';
 
 /**
  * An open question: the learner answers in their own words, the answer is
- * graded against the question's key points, and they may ask about it before
- * rating. Only the rating writes the review.
+ * graded against the question's key points, and they may ask the tutor about
+ * it, before or after, in the help panel. Only the rating writes the review.
  */
-export default function OpenCard({ item, onAnswer, onViewDetail, saving, dictate, difficulty, onChangeDifficulty, menuSlot, onStale, menuInfo, rewrite, onRewritten }: Props) {
+export default function OpenCard({ item, onAnswer, onViewDetail, saving, dictate, difficulty, onChangeDifficulty, menuSlot, onStale, menuInfo, rewrite, onRewritten, dock }: Props) {
   const { t } = useTranslation('app');
   const { payload } = item;
   const [text, setText] = useState('');
   const [grade, setGrade] = useState<OpenGrade | null>(null);
   const [dontKnow, setDontKnow] = useState(false);
-  const [busy, setBusy] = useState<'grade' | 'ask' | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [thread, setThread] = useState<Message[]>([]);
-  const [followUp, setFollowUp] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [showModel, setShowModel] = useState(false);
-  const end = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const isPhone = useIsPhone();
 
   const done = grade !== null || dontKnow;
-  const help = useStudyHelp(item.questionId, done, rewrite?.used);
-  const { selection, clear } = useTextSelection(root, !menuOpen && help.sheet === null);
+  const help = useStudyHelp(item.questionId, done, { usedBefore: rewrite?.used, dock });
+  // The docked help panel leaves the question usable; a sheet over it does not.
+  const { selection, clear } = useTextSelection(root, !menuOpen && !help.blocking);
   const terms = [...payload.terms, ...help.savedTerms];
   const correctness = grade?.correctness ?? 0;
-  const asked = thread.filter(m => m.role === 'user').length;
   const mic = !!dictate && dictationSupported();
-
-  // Keep the newest part of the thread in view.
-  useEffect(() => {
-    if (done) end.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [done, thread.length, busy]);
+  // What the tutor is told the learner answered: the text and the grade's feedback on it.
+  const given: ChatAnswered | null = grade ? { text: text.trim(), feedback: grade.feedback } : dontKnow ? { dontKnow: true } : null;
 
   const send = async () => {
     const answer = text.trim();
     if (!answer || busy) return;
-    setBusy('grade');
+    setBusy(true);
     setError(null);
     try {
       setGrade((await tutorService.grade(item.questionId, answer)).data);
@@ -86,29 +78,7 @@ export default function OpenCard({ item, onAnswer, onViewDetail, saving, dictate
       if (isStaleTicket(err)) { onStale?.(); return; }
       setError(t(tutorErrorKey(err) === 'tutor.saveFailed' ? 'tutor.modelError' : tutorErrorKey(err)));
     } finally {
-      setBusy(null);
-    }
-  };
-
-  const ask = async () => {
-    const question = followUp.trim();
-    if (!question || busy || !grade) return;
-    const next: Message[] = [...thread, { role: 'user', text: question }];
-    setThread(next);
-    setFollowUp('');
-    setBusy('ask');
-    setError(null);
-    try {
-      const full: Message[] = [{ role: 'user', text: text.trim() }, { role: 'assistant', text: grade.feedback }, ...next];
-      const reply = (await tutorService.followUp(item.questionId, full)).data.text;
-      setThread([...next, { role: 'assistant', text: reply }]);
-    } catch (err) {
-      // The question stays out of the thread so the next one still alternates.
-      setThread(thread);
-      setFollowUp(question);
-      setError(t(tutorErrorKey(err) === 'tutor.saveFailed' ? 'tutor.modelError' : tutorErrorKey(err)));
-    } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
@@ -135,6 +105,7 @@ export default function OpenCard({ item, onAnswer, onViewDetail, saving, dictate
     selection,
     onDefine: () => { void help.define(selection.text, selection.region); clear(); },
     onTutorial: () => { help.openTutorial(selection.text); clear(); },
+    onAsk: () => { help.openChat(selection.text); clear(); },
   };
 
   return (
@@ -164,18 +135,18 @@ export default function OpenCard({ item, onAnswer, onViewDetail, saving, dictate
 
         {item.frontFigure && !(done && item.figure) && <FigureView html={item.frontFigure} />}
 
-        {!done && busy !== 'grade' && (
+        {!done && !busy && (
           <p className="text-sm text-text-muted">{t(dictate && !mic ? 'tutor.openHintKeyboardMic' : mic ? 'tutor.openHintMic' : 'tutor.openHint')}</p>
         )}
 
-        {(grade || busy === 'grade') && (
+        {(grade || busy) && (
           <div className={`${block} bg-accent-blue/10 md:px-4 md:rounded-lg md:border-0`}>
             <div className={who}>{t('tutor.yourAnswerLabel')}</div>
             <p className="whitespace-pre-wrap">{text.trim()}</p>
           </div>
         )}
 
-        {busy === 'grade' && (
+        {busy && (
           <div className={block} aria-busy="true">
             <div className={who}>{t('tutor.tutor')}</div>
             <div className="h-4 w-9/12 rounded bg-bg-surface animate-pulse" />
@@ -214,25 +185,12 @@ export default function OpenCard({ item, onAnswer, onViewDetail, saving, dictate
           </div>
         )}
 
-        {thread.map((m, i) => (
-          <div key={i} className={`${block} ${m.role === 'user' ? 'bg-accent-blue/10 md:px-4 md:rounded-lg md:border-0' : ''}`}>
-            <div className={who}>{m.role === 'user' ? t('tutor.you') : t('tutor.tutor')}</div>
-            <p className="whitespace-pre-wrap">{m.text}</p>
-          </div>
-        ))}
-        {busy === 'ask' && (
-          <div className={block} aria-busy="true">
-            <div className={who}>{t('tutor.tutor')}</div>
-            <div className="h-4 w-7/12 rounded bg-bg-surface animate-pulse" />
-          </div>
-        )}
         {error && <p className="text-sm text-danger">{error}</p>}
         {done && (
-          <button type="button" onClick={() => help.openTutorial(null)} className="inline-flex items-center gap-1.5 text-sm font-medium text-accent-blue">
-            <Lightbulb size={16} /> {t('tutor.help.explainQuestion')}
+          <button type="button" onClick={() => help.openChat()} className="inline-flex items-center gap-1.5 text-sm font-medium text-accent-blue">
+            <MessageCircle size={16} /> {t('tutor.chat.ask')}
           </button>
         )}
-        <div ref={end} />
       </div>
 
       {selectionActions && !isPhone && <SelectionPopover {...selectionActions} />}
@@ -242,54 +200,35 @@ export default function OpenCard({ item, onAnswer, onViewDetail, saving, dictate
         {!done ? (
           <>
             <div className="flex gap-2 items-stretch">
-              {mic && <MicButton value={text} onText={setText} disabled={busy !== null} />}
+              {mic && <MicButton value={text} onText={setText} disabled={busy} />}
               <textarea
                 value={text}
                 onChange={e => setText(e.target.value)}
                 rows={3}
                 placeholder={t('tutor.yourAnswer')}
                 aria-label={t('tutor.yourAnswer')}
-                disabled={busy !== null}
+                disabled={busy}
                 className={`${field} resize-none`}
               />
             </div>
             <div className="flex gap-2">
-              <button type="button" onClick={() => setDontKnow(true)} disabled={busy !== null} className={barButton}>{t('tutor.dontKnow')}</button>
-              <button type="button" onClick={() => help.openTutorial(null)} disabled={busy !== null} className={barButton}>
-                <Lightbulb size={16} /> {t('tutor.help.explainQuestion')}
+              <button type="button" onClick={() => setDontKnow(true)} disabled={busy} className={barButton}>{t('tutor.dontKnow')}</button>
+              <button type="button" onClick={() => help.openChat()} disabled={busy} className={barButton}>
+                <MessageCircle size={16} /> {t('tutor.chat.ask')}
               </button>
-              <button type="button" onClick={send} disabled={busy !== null || text.trim() === ''} className={primaryButton}>
-                {busy === 'grade' ? t('tutor.checking') : t('tutor.send')}
+              <button type="button" onClick={send} disabled={busy || text.trim() === ''} className={primaryButton}>
+                {busy ? t('tutor.checking') : t('tutor.send')}
               </button>
             </div>
           </>
         ) : (
-          <>
-            {grade && asked < FOLLOW_UP_LIMIT && (
-              <div className="flex gap-2 items-stretch">
-                {mic && <MicButton value={followUp} onText={setFollowUp} disabled={busy !== null} />}
-                <input
-                  value={followUp}
-                  onChange={e => setFollowUp(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void ask(); } }}
-                  placeholder={t('tutor.askFollowUp')}
-                  aria-label={t('tutor.askFollowUp')}
-                  disabled={busy !== null}
-                  className={field}
-                />
-                <button type="button" onClick={ask} disabled={busy !== null || followUp.trim() === ''} className={`${barButton} flex-none px-4`}>{t('tutor.ask')}</button>
-              </div>
-            )}
-            <RatingButtons onRate={submit} disabled={saving || busy !== null || menuOpen || help.sheet !== null} suggested={suggestion} />
-          </>
+          <RatingButtons onRate={submit} disabled={saving || busy || menuOpen || help.blocking} suggested={suggestion} />
         )}
       </BottomBar>
 
-      {help.sheet?.kind === 'tutorial' && (
-        <TutorialSheet questionId={item.questionId} term={help.sheet.term} answered={done} onClose={help.closeSheet} />
-      )}
-      {help.sheet?.kind === 'feedback' && (
-        <FeedbackSheet questionId={item.questionId} onClose={help.closeSheet} onRewritten={(r, labels) => onRewritten(r, labels, help.used)} />
+      <HelpPanel help={help} questionId={item.questionId} answered={done} given={given} dictate={dictate} />
+      {help.feedbackOpen && (
+        <FeedbackSheet questionId={item.questionId} onClose={help.closeFeedback} onRewritten={(r, labels) => onRewritten(r, labels, help.used)} />
       )}
     </>
   );

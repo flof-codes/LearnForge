@@ -61,6 +61,8 @@ export default function TutorSession({ topicId, settings }: Props) {
   /** The current question was rewritten from feedback: what it replaced, so it can be undone. */
   const [rewrite, setRewrite] = useState<{ feedbackId: string; questionId: string; previous: TutorQuestion; labels: FeedbackLabel[]; used: HelpUsed } | null>(null);
   const [undoing, setUndoing] = useState(false);
+  // The help panel docked beside the question stays open from card to card until the learner closes it.
+  const [helpDocked, setHelpDocked] = useState(false);
 
   const sessionId = useRef<string | null>(null);
   const fetching = useRef(false);
@@ -246,6 +248,7 @@ export default function TutorSession({ topicId, settings }: Props) {
   const help = current?.type === 'question'
     ? {
         menuInfo,
+        dock: { open: helpDocked, onChange: setHelpDocked },
         onRewritten: showRewrite,
         rewrite: rewrite?.questionId === current.questionId ? { labels: rewrite.labels, used: rewrite.used, onUndo: () => void undoRewrite(), busy: undoing } : undefined,
       }

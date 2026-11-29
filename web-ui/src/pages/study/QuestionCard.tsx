@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Lightbulb, X } from 'lucide-react';
+import { Check, MessageCircle, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import RatingButtons from '../../components/RatingButtons';
 import { useIsPhone } from '../../hooks/useIsPhone';
@@ -13,10 +13,10 @@ import BottomBar from './BottomBar';
 import { barButton, primaryButton } from './buttons';
 import { useStudyHelp, type HelpProps } from './useStudyHelp';
 import { SelectionBar, SelectionPopover, DefinitionBox, RewriteNote } from './StudyHelp';
-import TutorialSheet from './TutorialSheet';
+import HelpPanel from './HelpPanel';
 import FeedbackSheet from './FeedbackSheet';
 import { OPTION_LETTERS, gradeChoice, gradeGap, suggestedRating } from '../../utils/tutor';
-import type { TutorQuestion } from '../../types';
+import type { ChatAnswered, TutorQuestion } from '../../types';
 
 export interface QuestionAnswer {
   selected?: string[];
@@ -44,9 +44,10 @@ const GAP_MARK = '{{gap}}';
 /**
  * A stored question: asked, checked on the spot, then rated. The answer goes
  * to the server only with the rating, so one tap after the feedback moves on.
- * Words in the question can be selected for a definition or a tutorial.
+ * Words in the question can be selected for a definition, a tutorial or a
+ * question to the tutor.
  */
-export default function QuestionCard({ item, onAnswer, onViewDetail, saving, dictate, difficulty, onChangeDifficulty, menuSlot, menuInfo, rewrite, onRewritten }: Props) {
+export default function QuestionCard({ item, onAnswer, onViewDetail, saving, dictate, difficulty, onChangeDifficulty, menuSlot, menuInfo, rewrite, onRewritten, dock }: Props) {
   const { t } = useTranslation('app');
   const isPhone = useIsPhone();
   const [picked, setPicked] = useState<number[]>([]);
@@ -56,8 +57,9 @@ export default function QuestionCard({ item, onAnswer, onViewDetail, saving, dic
   const [menuOpen, setMenuOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLDivElement>(null);
-  const help = useStudyHelp(item.questionId, done, rewrite?.used);
-  const busy = menuOpen || help.sheet !== null;
+  const help = useStudyHelp(item.questionId, done, { usedBefore: rewrite?.used, dock });
+  // The docked help panel leaves the question usable; a sheet over it does not.
+  const busy = menuOpen || help.blocking;
   const { selection, clear } = useTextSelection(root, !busy);
 
   const { payload } = item;
@@ -85,6 +87,8 @@ export default function QuestionCard({ item, onAnswer, onViewDetail, saving, dic
   useEffect(() => {
     if (done || busy) return;
     const onKey = (e: KeyboardEvent) => {
+      // Keys typed into the help panel beside the question are the chat's.
+      if ((e.target as HTMLElement)?.closest?.('[data-help-panel]')) return;
       const tag = (e.target as HTMLElement)?.tagName;
       // Enter on a focused button or link is that control's own key.
       if (e.key === 'Enter' && tag !== 'BUTTON' && tag !== 'A') { e.preventDefault(); handlers.current.check(); return; }
@@ -110,7 +114,13 @@ export default function QuestionCard({ item, onAnswer, onViewDetail, saving, dic
     selection,
     onDefine: () => { void help.define(selection.text, selection.region); clear(); },
     onTutorial: () => { help.openTutorial(selection.text); clear(); },
+    onAsk: () => { help.openChat(selection.text); clear(); },
   };
+  // What the tutor is told the learner answered, once they have.
+  const given: ChatAnswered | null = !done ? null
+    : dontKnow ? { dontKnow: true }
+    : item.form === 'choice' ? { selected: picked.map(i => OPTION_LETTERS[i]) }
+    : { text };
   const definition = (region: string) => help.lookup?.region === region && (
     <DefinitionBox
       lookup={help.lookup}
@@ -139,9 +149,10 @@ export default function QuestionCard({ item, onAnswer, onViewDetail, saving, dic
       onFeedback={help.openFeedback}
     />
   );
-  const explain = (
-    <button type="button" onClick={() => help.openTutorial(null)} className={barButton}>
-      <Lightbulb size={16} /> {t('tutor.help.explainQuestion')}
+  // One door to all help: it opens the chat, and the tutorial is the tab beside it.
+  const ask = (
+    <button type="button" onClick={() => help.openChat()} className={barButton}>
+      <MessageCircle size={16} /> {t('tutor.chat.ask')}
     </button>
   );
 
@@ -234,8 +245,8 @@ export default function QuestionCard({ item, onAnswer, onViewDetail, saving, dic
           </ul>
         )}
         {done && (
-          <button type="button" onClick={() => help.openTutorial(null)} className="inline-flex items-center gap-1.5 text-sm font-medium text-accent-blue">
-            <Lightbulb size={16} /> {t('tutor.help.explainQuestion')}
+          <button type="button" onClick={() => help.openChat()} className="inline-flex items-center gap-1.5 text-sm font-medium text-accent-blue">
+            <MessageCircle size={16} /> {t('tutor.chat.ask')}
           </button>
         )}
       </div>
@@ -265,13 +276,13 @@ export default function QuestionCard({ item, onAnswer, onViewDetail, saving, dic
             </div>
             <div className="flex gap-2">
               <button type="button" onClick={giveUp} className={`${barButton} py-2`}>{t('tutor.dontKnow')}</button>
-              {explain}
+              {ask}
             </div>
           </>
         ) : (
           <div className="flex gap-2">
             <button type="button" onClick={giveUp} className={barButton}>{t('tutor.dontKnow')}</button>
-            {explain}
+            {ask}
             {multi && (
               <button type="button" onClick={check} disabled={picked.length === 0} className={primaryButton}>
                 {picked.length > 0 ? t('tutor.checkCount', { count: picked.length }) : t('tutor.check')}
@@ -281,11 +292,9 @@ export default function QuestionCard({ item, onAnswer, onViewDetail, saving, dic
         )}
       </BottomBar>
 
-      {help.sheet?.kind === 'tutorial' && (
-        <TutorialSheet questionId={item.questionId} term={help.sheet.term} answered={done} onClose={help.closeSheet} />
-      )}
-      {help.sheet?.kind === 'feedback' && (
-        <FeedbackSheet questionId={item.questionId} onClose={help.closeSheet} onRewritten={(r, labels) => onRewritten(r, labels, help.used)} />
+      <HelpPanel help={help} questionId={item.questionId} answered={done} given={given} dictate={dictate} />
+      {help.feedbackOpen && (
+        <FeedbackSheet questionId={item.questionId} onClose={help.closeFeedback} onRewritten={(r, labels) => onRewritten(r, labels, help.used)} />
       )}
     </>
   );

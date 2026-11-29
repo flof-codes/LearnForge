@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { BookOpen, Check, TextQuote, Undo2 } from 'lucide-react';
+import { BookOpen, Check, MessageCircle, TextQuote, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TextSelection } from '../../hooks/useTextSelection';
 import type { Lookup } from './useStudyHelp';
@@ -8,16 +8,18 @@ interface SelectionProps {
   selection: TextSelection;
   onDefine: () => void;
   onTutorial: () => void;
+  /** Opens the chat with the selected words quoted. */
+  onAsk: () => void;
 }
 
 // Buttons keep the selection alive: a mousedown would otherwise collapse it before the click.
 const keep = (e: React.MouseEvent) => e.preventDefault();
 
-/** Desktop: Define and Tutorial right above the selected words. */
-export function SelectionPopover({ selection, onDefine, onTutorial }: SelectionProps) {
+/** Desktop: Define, Tutorial and Ask right above the selected words. */
+export function SelectionPopover({ selection, onDefine, onTutorial, onAsk }: SelectionProps) {
   const { t } = useTranslation('app');
   const { rect } = selection;
-  const left = Math.min(window.innerWidth - 110, Math.max(110, rect.left + rect.width / 2));
+  const left = Math.min(window.innerWidth - 150, Math.max(150, rect.left + rect.width / 2));
   return createPortal(
     <div
       role="toolbar"
@@ -31,19 +33,23 @@ export function SelectionPopover({ selection, onDefine, onTutorial }: SelectionP
       <button type="button" onMouseDown={keep} onClick={onTutorial} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md hover:bg-bg-primary/15">
         <BookOpen size={14} /> {t('tutor.help.tutorial')}
       </button>
+      <button type="button" onMouseDown={keep} onClick={onAsk} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md hover:bg-bg-primary/15">
+        <MessageCircle size={14} /> {t('tutor.help.ask')}
+      </button>
     </div>,
     document.body,
   );
 }
 
-/** Phone: the same two actions docked above the bottom bar, clear of the system's own selection menu. */
-export function SelectionBar({ selection, onDefine, onTutorial }: SelectionProps) {
+/** Phone: the same actions docked above the bottom bar, clear of the system's own selection menu. */
+export function SelectionBar({ selection, onDefine, onTutorial, onAsk }: SelectionProps) {
   const { t } = useTranslation('app');
   return (
     <div role="toolbar" aria-label={t('tutor.help.selection')} className="flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-lg bg-text-primary text-bg-primary text-sm">
       <span className="flex-1 min-w-0 truncate opacity-85">“{selection.text}”</span>
       <button type="button" onMouseDown={keep} onClick={onDefine} className="px-2.5 py-1.5 rounded-md font-semibold bg-bg-primary/15">{t('tutor.help.define')}</button>
       <button type="button" onMouseDown={keep} onClick={onTutorial} className="px-2.5 py-1.5 rounded-md font-semibold bg-bg-primary/15">{t('tutor.help.tutorial')}</button>
+      <button type="button" onMouseDown={keep} onClick={onAsk} className="px-2.5 py-1.5 rounded-md font-semibold bg-bg-primary/15">{t('tutor.help.ask')}</button>
     </div>
   );
 }

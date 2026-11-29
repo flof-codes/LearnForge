@@ -3,12 +3,12 @@ import { db } from "../db/connection.js";
 import {
   getTutorSettings, saveTutorSettings, removeTutorKey, TUTOR_MODELS, TUTOR_EFFORTS,
   startSession, setSessionDifficulty, checkTutorItems, validateDifficulty, validateAnswerModes, serveTutorBatch, submitTutorAnswer,
-  getTutorQueue, toQuestionRequest, getStudySummary, getAnswerContext, ValidationError, FOLLOW_UP_LIMIT,
+  getTutorQueue, toQuestionRequest, getStudySummary, getAnswerContext, ValidationError,
 } from "@learnforge/core";
 import { getUserId } from "../lib/auth-helpers.js";
 import { requireTutor, modelUnavailable } from "../lib/tutor-helpers.js";
 import { writerStatus, requestQuestions, clearWriterPause } from "../services/question-generator.js";
-import { QuestionModelError, checkApiKey, type AnswerGrade, type ThreadMessage, type QuestionModel } from "../services/question-model.js";
+import { QuestionModelError, checkApiKey, type AnswerGrade, type QuestionModel } from "../services/question-model.js";
 import { resolveTutorSetup, usesServerKey } from "../services/tutor-access.js";
 import { settingsSecret } from "../config.js";
 
@@ -164,24 +164,6 @@ export default async function tutorRoutes(app: FastifyInstance) {
       points: ctx.keyPoints.map((text, i) => ({ text, met: grade.met[i] })),
       modelAnswer: ctx.modelAnswer,
     };
-  });
-
-  // POST /tutor/followup — a question about the answer just graded; the thread starts with that answer and its feedback
-  app.post<{ Body: { question_id?: string; thread?: Array<{ role?: string; text?: string }> } }>("/tutor/followup", async (req) => {
-    const { userId, model } = await requireTutor(req);
-    if (!req.body?.question_id) throw new ValidationError("question_id is required");
-    const raw = Array.isArray(req.body.thread) ? req.body.thread : [];
-    const thread: ThreadMessage[] = raw.map((m, i) => {
-      const role = i % 2 === 0 ? "user" : "assistant";
-      if (m?.role !== role) throw new ValidationError("thread must alternate between user and assistant, starting with the learner's answer");
-      return { role, text: cleanAnswerText(m.text) };
-    });
-    if (thread.length < 3 || thread.length % 2 === 0) throw new ValidationError("thread must end with the learner's follow-up");
-    if ((thread.length - 1) / 2 > FOLLOW_UP_LIMIT) throw new ValidationError(`At most ${FOLLOW_UP_LIMIT} follow-ups per question`);
-
-    const ctx = await getAnswerContext(db, userId, req.body.question_id);
-    if (ctx.form !== "open") throw new ValidationError("Follow-ups belong to an open question");
-    return { text: await model.reply(ctx, thread).catch(modelUnavailable) };
   });
 
   // GET /tutor/settings — this account's key (masked), model and effort, and what can be chosen

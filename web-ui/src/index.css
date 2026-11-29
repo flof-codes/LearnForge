@@ -185,3 +185,10 @@ html {
 [data-theme="light"] .lf-cta-glow:hover {
   box-shadow: 0 0 32px -4px rgba(37, 99, 235, 0.4);
 }
+
+/* The study view's help panel docks on the right from 80rem up (pages/study/HelpPanel.tsx):
+   the page and the study bar make room for its 26rem. Unlayered, so it wins over the utilities on both. */
+@media (width >= 80rem) {
+  html[data-help-docked] .lf-main { margin-right: 26rem; }
+  html[data-help-docked] .lf-study-bar { right: 26rem; }
+}

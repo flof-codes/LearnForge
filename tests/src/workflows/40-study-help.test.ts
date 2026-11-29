@@ -8,8 +8,8 @@ import { createFreshCard } from "../helpers/fresh-card.js";
 
 /**
  * Help while answering a stored question (TUTOR_MODEL=stub): definitions and
- * tutorials, kept per card; terms saved to a card; feedback that rewrites the
- * question, and undoing it.
+ * tutorials, kept per card; the chat with the tutor about the question; terms
+ * saved to a card; feedback that rewrites the question, and undoing it.
  */
 
 const DB_CONFIG = {
@@ -108,6 +108,53 @@ describe("Help while studying", () => {
     expect(term.data.tutorial.title).toBe("About statement");
   });
 
+  it("chats about a question before and after the answer, and knows its tutorial", async () => {
+    const api = await registerAdmin("chat");
+    const { item, cardId } = await servedQuestion(api, "chat");
+    const ask = (thread: unknown, answered?: unknown) => api.post("/tutor/chat", { question_id: item.questionId, thread, answered });
+
+    // Before the answer, with no tutorial written yet.
+    const first = await ask([{ role: "user", text: "  Is it A?  " }]);
+    expect(first.status).toBe(200);
+    expect(first.data.text).toBe("Stub reply (before the answer) to: Is it A?");
+
+    // Once the question has a tutorial the tutor is told of it, and after the answer it is told what was picked.
+    expect((await api.post("/tutor/tutorial", { question_id: item.questionId })).status).toBe(200);
+    const options = item.payload.options as Array<{ text: string; correct: boolean }>;
+    const wrong = options.findIndex(o => !o.correct);
+    const thread = [{ role: "user", text: "Is it A?" }, { role: "assistant", text: first.data.text }, { role: "user", text: "Why was I wrong?" }];
+    const second = await ask(thread, { selected: ["ABCD"[wrong]] });
+    expect(second.status).toBe(200);
+    expect(second.data.text).toBe(`Stub reply (after "${"ABCD"[wrong]}: ${options[wrong].text}", tutorial known) to: Why was I wrong?`);
+
+    const gaveUp = await ask([{ role: "user", text: "What was it?" }], { dont_know: true });
+    expect(gaveUp.data.text).toContain('after "The learner did not know the answer."');
+
+    // There is no limit on questions: a long thread is answered like a short one.
+    const long: Array<{ role: string; text: string }> = [];
+    for (let i = 0; i < 30; i++) long.push({ role: "user", text: `Question ${i}` }, { role: "assistant", text: "ok" });
+    long.push({ role: "user", text: "And one more?" });
+    expect((await ask(long)).status).toBe(200);
+
+    // The chat is not kept: the only stored help is the tutorial asked for above.
+    expect(await query<{ kind: string }>("SELECT kind FROM card_help WHERE card_id = $1", [cardId])).toEqual([{ kind: "tutorial" }]);
+
+    // A thread starts and ends with the learner and alternates; a question has a size; a picked letter is one of the question's.
+    expect((await ask([])).status).toBe(400);
+    expect((await ask(undefined)).status).toBe(400);
+    expect((await ask(thread.slice(0, 2))).status).toBe(400);
+    expect((await ask([{ role: "assistant", text: "Hello" }])).status).toBe(400);
+    expect((await ask([{ role: "user", text: "  " }])).status).toBe(400);
+    expect((await ask([{ role: "user", text: "x".repeat(2001) }])).status).toBe(400);
+    expect((await ask([{ role: "user", text: "Why?" }], { selected: ["Z"] })).status).toBe(400);
+    expect((await ask([{ role: "user", text: "Why?" }], { selected: [] })).status).toBe(400);
+    expect((await api.post("/tutor/chat", { question_id: "not-a-ticket", thread: [{ role: "user", text: "Why?" }] })).status).toBe(400);
+
+    const broke = await ask([{ role: "user", text: "[credits]" }]);
+    expect(broke.status).toBe(503);
+    expect(broke.data.code).toBe("TUTOR_CREDITS");
+  });
+
   it("saves a term to the card, and a rewritten question underlines it", async () => {
     const api = await registerAdmin("terms");
     const { item, cardId } = await servedQuestion(api, "terms");
@@ -191,6 +238,7 @@ describe("Help while studying", () => {
     const stranger = await registerAdmin("stranger");
     expect((await stranger.post("/tutor/define", { question_id: item.questionId, term: "statement" })).status).toBe(404);
     expect((await stranger.post("/tutor/tutorial", { question_id: item.questionId })).status).toBe(404);
+    expect((await stranger.post("/tutor/chat", { question_id: item.questionId, thread: [{ role: "user", text: "Is it A?" }] })).status).toBe(404);
     expect((await stranger.post("/tutor/terms", { question_id: item.questionId, term: "x", definition: "y" })).status).toBe(404);
     expect((await stranger.post("/tutor/feedback", { question_id: item.questionId, labels: ["unclear"], scope: "card" })).status).toBe(404);
 

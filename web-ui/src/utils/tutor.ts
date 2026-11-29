@@ -6,8 +6,6 @@ export const HEADSPACE = [
   { key: 'desk', value: 0.7 },
   { key: 'deep', value: 1 },
 ] as const;
-/** Follow-up questions per open answer; the server enforces the same number. */
-export const FOLLOW_UP_LIMIT = 5;
 export const DIFFICULTY_MIN = 0.3;
 export const DIFFICULTY_MAX = 1;
 export const DIFFICULTY_STEP = 0.05;
@@ -79,11 +77,11 @@ export function gradeGap(payload: GapPayload, text: string): number {
 
 /**
  * Same thresholds as the server. Help opened before answering caps the
- * suggestion: a definition at Good, a tutorial at Hard.
+ * suggestion: a definition or a question to the tutor at Good, a tutorial at Hard.
  */
 export function suggestedRating(correctness: number, help: HelpUsed): 1 | 2 | 3 | 4 {
   const rating = correctness >= 0.95 ? 4 : correctness >= 0.8 ? 3 : correctness >= 0.5 ? 2 : 1;
-  const cap = help === 'tutorial' ? 2 : help === 'term' ? 3 : 4;
+  const cap = help === 'tutorial' ? 2 : help === 'none' ? 4 : 3;
   return Math.min(rating, cap) as 1 | 2 | 3 | 4;
 }
 

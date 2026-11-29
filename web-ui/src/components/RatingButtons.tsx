@@ -42,6 +42,8 @@ export default function RatingButtons({ onRate, disabled, suggested }: RatingBut
     const handler = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      // Keys pressed inside the help panel beside the card (its tabs, its Ask button) are that panel's.
+      if ((e.target as HTMLElement)?.closest?.('[data-help-panel]')) return;
       if (disabledRef.current || e.repeat) return;
 
       const rating = KEY_MAP[e.key.toLowerCase()] ?? CODE_MAP[e.code] ?? (e.key === 'Enter' ? suggestedRef.current : null) ?? null;
