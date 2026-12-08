@@ -15,6 +15,9 @@ export interface FocusTopicRow {
   priority: number;
   expiresAt: string | null;
   createdAt: string;
+  cardCount: number;
+  newCount: number;
+  dueCount: number;
 }
 
 export interface ExpandedFocusEntry {
@@ -26,27 +29,50 @@ export interface ExpandedFocusEntry {
 }
 
 export async function getFocusTopics(db: Db, userId: string): Promise<FocusTopicRow[]> {
-  const rows = await db
-    .select({
-      id: focusTopics.id,
-      topicId: focusTopics.topicId,
-      topicName: topics.name,
-      priority: focusTopics.priority,
-      expiresAt: focusTopics.expiresAt,
-      createdAt: focusTopics.createdAt,
-    })
-    .from(focusTopics)
-    .innerJoin(topics, eq(focusTopics.topicId, topics.id))
-    .where(eq(focusTopics.userId, userId))
-    .orderBy(focusTopics.priority);
+  // Counts cover the focused topic and all its subtopics, like the topic list does.
+  const result = await db.execute<{
+    id: string;
+    topic_id: string;
+    topic_name: string;
+    priority: number;
+    expires_at: string | null;
+    created_at: string;
+    card_count: number;
+    new_count: number;
+    due_count: number;
+  }>(sql`
+    SELECT f.id, f.topic_id, t.name AS topic_name, f.priority, f.expires_at, f.created_at,
+      s.card_count, s.new_count, s.due_count
+    FROM focus_topics f
+    JOIN topics t ON t.id = f.topic_id
+    CROSS JOIN LATERAL (
+      WITH RECURSIVE tree AS (
+        SELECT f.topic_id AS id
+        UNION ALL
+        SELECT ch.id FROM topics ch JOIN tree tr ON ch.parent_id = tr.id
+      )
+      SELECT
+        count(*)::int AS card_count,
+        (count(*) FILTER (WHERE fs.state = 0))::int AS new_count,
+        (count(*) FILTER (WHERE fs.due <= NOW() AND fs.state > 0))::int AS due_count
+      FROM cards c
+      LEFT JOIN fsrs_state fs ON fs.card_id = c.id
+      WHERE c.topic_id IN (SELECT id FROM tree)
+    ) s
+    WHERE f.user_id = ${userId}
+    ORDER BY f.priority
+  `);
 
-  return rows.map((r) => ({
+  return result.rows.map((r) => ({
     id: r.id,
-    topicId: r.topicId,
-    topicName: r.topicName,
+    topicId: r.topic_id,
+    topicName: r.topic_name,
     priority: r.priority,
-    expiresAt: r.expiresAt ? r.expiresAt.toISOString() : null,
-    createdAt: r.createdAt.toISOString(),
+    expiresAt: r.expires_at ? new Date(r.expires_at).toISOString() : null,
+    createdAt: new Date(r.created_at).toISOString(),
+    cardCount: r.card_count,
+    newCount: r.new_count,
+    dueCount: r.due_count,
   }));
 }
 

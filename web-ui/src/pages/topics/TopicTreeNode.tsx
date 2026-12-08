@@ -4,6 +4,7 @@ import { ChevronRight, ChevronDown, Pencil, Trash2, Plus, Layers, MoreHorizontal
 import { useTranslation } from 'react-i18next';
 import { useTopic } from '../../hooks/useTopics';
 import FocusBadge from '../../components/FocusBadge';
+import CardCounts from '../../components/CardCounts';
 import type { Topic } from '../../types';
 
 interface Props {
@@ -31,9 +32,6 @@ export default function TopicTreeNode({ topic, onEdit, onDelete, onCreate, depth
     return () => window.removeEventListener('keydown', handler);
   }, [menuOpen]);
 
-  const newCount = topic.newCount ?? 0;
-  const dueCount = topic.dueCount ?? 0;
-
   return (
     <div>
       <div
@@ -54,25 +52,8 @@ export default function TopicTreeNode({ topic, onEdit, onDelete, onCreate, depth
           <FocusBadge topicId={topic.id} />
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0 mr-1">
-          {newCount > 0 && (
-            <span className="text-[11px] tabular-nums px-1.5 py-0.5 rounded bg-accent-blue/15 text-accent-blue" title={t('cards.filterNew')}>
-              {newCount}
-            </span>
-          )}
-          {dueCount > 0 && (
-            <span className="text-[11px] tabular-nums px-1.5 py-0.5 rounded bg-accent-green/15 text-accent-green" title={t('cards.filterDue')}>
-              {dueCount}
-            </span>
-          )}
-          {topic.cardCount > 0 && (
-            <span
-              className="text-[11px] tabular-nums text-text-muted"
-              title={t('topics.cardTotal', { count: topic.cardCount })}
-            >
-              {topic.cardCount}
-            </span>
-          )}
+        <div className="mr-1">
+          <CardCounts newCount={topic.newCount} dueCount={topic.dueCount} cardCount={topic.cardCount} />
         </div>
 
         {/* Phone: the three actions sit behind one button, which leaves the width to the name */}

@@ -70,6 +70,19 @@ describe("Focus Topics — CRUD", () => {
     expect(new Date(res.data[0].expires_at).getTime()).toBeCloseTo(new Date(expires).getTime(), -3);
   });
 
+  it("each entry carries the same card counts as its topic, subtopics included", async () => {
+    const res = await api.put("/focus", { topics: [{ topic_id: TOPICS.BIOLOGY }] });
+    expect(res.status).toBe(200);
+    const topic = (await api.get(`/topics/${TOPICS.BIOLOGY}`)).data;
+    expect(topic.cardCount).toBeGreaterThan(0);
+    expect(res.data[0].card_count).toBe(topic.cardCount);
+    expect(res.data[0].new_count).toBe(topic.newCount);
+    expect(res.data[0].due_count).toBe(topic.dueCount);
+
+    const list = await api.get("/focus");
+    expect(list.data[0].card_count).toBe(topic.cardCount);
+  });
+
   it("DELETE clears all focus entries", async () => {
     await api.put("/focus", { topics: [{ topic_id: TOPICS.MATHEMATICS }] });
     const delRes = await api.delete("/focus");

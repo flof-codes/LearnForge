@@ -358,6 +358,10 @@ export interface FocusTopic {
   priority: number;
   expires_at: string | null;
   created_at: string;
+  /** Absent on an entry added locally until the server answers */
+  card_count?: number;
+  new_count?: number;
+  due_count?: number;
 }
 
 export interface FocusTopicInput {

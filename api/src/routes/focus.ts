@@ -20,6 +20,9 @@ export default async function focusRoutes(app: FastifyInstance) {
       priority: r.priority,
       expires_at: r.expiresAt,
       created_at: r.createdAt,
+      card_count: r.cardCount,
+      new_count: r.newCount,
+      due_count: r.dueCount,
     }));
   });
 
@@ -59,6 +62,9 @@ export default async function focusRoutes(app: FastifyInstance) {
         priority: r.priority,
         expires_at: r.expiresAt,
         created_at: r.createdAt,
+      card_count: r.cardCount,
+      new_count: r.newCount,
+      due_count: r.dueCount,
       }));
     },
   );

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useFocusTopics, useSetFocusTopics, useClearFocusTopics } from '../../hooks/useFocus';
 import { useNow } from '../../hooks/useNow';
 import LoadingSpinner from '../../components/LoadingSpinner';
+import CardCounts from '../../components/CardCounts';
 import ErrorFallback from '../../components/ErrorFallback';
 import AddFocusModal from './AddFocusModal';
 import type { FocusTopic, FocusTopicInput } from '../../types';
@@ -156,13 +157,16 @@ export default function FocusPage() {
                 <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-warning/20 text-warning font-medium text-sm shrink-0">
                   {f.priority}
                 </span>
-                {/* Phone: the name takes the first line, the controls wrap to a second one */}
-                <div className="flex-1 min-w-0 basis-[calc(100%-2.75rem)] md:basis-0">
-                  <div className="text-sm break-words md:truncate">{f.topic_name}</div>
-                  <div className="text-xs text-text-muted flex items-center gap-1.5 mt-0.5">
-                    <Clock size={11} />
-                    <span className={expired ? 'text-danger' : ''}>{formatExpiry(f.expires_at, now, t)}</span>
+                {/* Phone: name and counts take the first line, the controls wrap to a second one */}
+                <div className="flex-1 min-w-0 basis-[calc(100%-2.75rem)] md:basis-0 flex items-center gap-2">
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm break-words md:truncate">{f.topic_name}</div>
+                    <div className="text-xs text-text-muted flex items-center gap-1.5 mt-0.5">
+                      <Clock size={11} />
+                      <span className={expired ? 'text-danger' : ''}>{formatExpiry(f.expires_at, now, t)}</span>
+                    </div>
                   </div>
+                  <CardCounts newCount={f.new_count} dueCount={f.due_count} cardCount={f.card_count} />
                 </div>
 
                 <select
