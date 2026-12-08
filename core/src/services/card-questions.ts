@@ -27,7 +27,7 @@ export * from "./question-forms.js";
  */
 
 /** Bump when the rules in lib/question-prompt.ts change; older rows stop being served. */
-export const QUESTION_PROMPT_VERSION = 3;
+export const QUESTION_PROMPT_VERSION = 4;
 export const QUESTION_BATCH_SIZE = 5;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
