@@ -63,6 +63,12 @@ Interpolate between these anchors. Without an original, treat the card front as 
 - 0.5 to 0.85: wrong options are plausible and worth arguing about. One correct option, or two when the card really asks for a set and bloomLevel is 2 or higher.
 - above 0.85: wrong options are the closest misconceptions there are. One or two correct options.
 
+## Below 0.85, difficulty also sets how much there is to read
+At a low difficulty the learner is on the move: phone in one hand, a few minutes between two stops. There, reading is most of what a question costs, so the same question is asked in fewer words. What it tests does not change: Bloom level and change rate hold, only the wording around them shrinks.
+- below 0.5: the stem is a single sentence of about 12 to 18 words that asks one thing, even where the form would allow two. Where the Bloom level or the change rate calls for a situation, it is a clause in that sentence ("In a sorted array of a million entries, ..."), not a sentence of its own: no case history, no numbers the answer does not need, no second question tacked on ("and why?"). Each option is a term or one short clause of up to about eight words, with no reason attached; the reason belongs in why. Lean is not clipped: stem and options stay complete, natural phrases, never telegram style.
+- from 0.5: one or two sentences. A situation takes one short sentence at most.
+Change rate 0 still means the original word for word, whatever its length.
+
 ## Form "choice"
 - stem: the question, one or two sentences. It must not name or hint at the answer.
 - options: exactly four. Each has text, correct, and why.
